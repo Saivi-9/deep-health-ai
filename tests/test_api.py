@@ -285,6 +285,31 @@ def test_clinical_vascular_stiffness_endpoint():
     assert data["arterial_compliance_tier"] == "HIGH_ARTERIAL_STIFFNESS"
 
 
+def test_clinical_myocardial_supply_demand_endpoint():
+    payload = {
+        "age": 65,
+        "sex": 1,
+        "chest_pain_type": 3,
+        "resting_bp": 166,
+        "cholesterol": 250,
+        "fasting_bs": 1,
+        "resting_ecg": 1,
+        "max_hr": 162,
+        "exercise_angina": 1,
+        "oldpeak": 2.4,
+        "st_slope": 2,
+        "ca": 2,
+        "thal": 3,
+    }
+    response = client.post("/v1/clinical/myocardial-supply-demand", json=payload)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["subendocardial_viability_ratio"] < 0.75
+    assert data["diastolic_perfusion_time_ms"] >= 80.0
+    assert data["rate_pressure_product_k"] > 20.0
+    assert data["supply_demand_tier"] == "CRITICAL_SUBENDOCARDIAL_ISCHEMIA"
+
+
 
 
 
