@@ -516,6 +516,50 @@ def compute_pulse_pressure_stiffness_index(patient: Dict[str, Any]) -> Dict[str,
     }
 
 
+def compute_myocardial_supply_demand_index(patient: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Estimates myocardial oxygen supply-demand balance (Subendocardial Viability Ratio /
+    Buckberg index approximation) from exercise rate-pressure workload, diastolic perfusion
+    window at peak heart rate, ST depression (oldpeak), and angina status.
+    """
+    age = max(18.0, float(patient.get("age", 50) or 50))
+    systolic_bp = max(80.0, float(patient.get("resting_bp", 120) or 120))
+    max_hr = max(50.0, float(patient.get("max_hr", 150) or 150))
+    oldpeak = max(0.0, float(patient.get("oldpeak", 0.0) or 0.0))
+    exercise_angina = int(patient.get("exercise_angina", 0) or 0)
+
+    estimated_diastolic_bp = round(max(50.0, min(110.0, systolic_bp * 0.62 - (age - 45.0) * 0.15)), 1)
+    cycle_ms = 60000.0 / max_hr
+    systolic_duration_ms = min(cycle_ms * 0.72, 210.0 + 0.55 * max_hr)
+    diastolic_perfusion_ms = max(80.0, cycle_ms - systolic_duration_ms)
+
+    # Supply proxy (DPTI) vs Demand proxy (SPTI) penalized by ischemic ST depression
+    ischemic_drag = 1.0 + 0.15 * oldpeak + (0.12 if exercise_angina == 1 else 0.0)
+    supply_index = estimated_diastolic_bp * diastolic_perfusion_ms
+    demand_index = systolic_bp * systolic_duration_ms * ischemic_drag
+    sevr_ratio = round(supply_index / max(1.0, demand_index), 3)
+    rate_pressure_product_k = round((systolic_bp * max_hr) / 1000.0, 2)
+
+    if sevr_ratio < 0.75 or (oldpeak >= 2.0 and exercise_angina == 1):
+        balance_tier = "CRITICAL_SUBENDOCARDIAL_ISCHEMIA"
+        guidance = "Markedly reduced subendocardial oxygen supply-demand ratio; prioritize anti-ischemic therapy and coronary perfusion workup."
+    elif sevr_ratio < 1.05 or rate_pressure_product_k >= 20.0:
+        balance_tier = "BORDERLINE_PERFUSION_RESERVE"
+        guidance = "Suboptimal diastolic perfusion reserve under peak cardiac workload; evaluate heart-rate control and afterload reduction."
+    else:
+        balance_tier = "ADEQUATE_MYOCARDIAL_SUPPLY_DEMAND"
+        guidance = "Myocardial oxygen supply-demand ratio and diastolic coronary perfusion window within physiological bounds."
+
+    return {
+        "subendocardial_viability_ratio": sevr_ratio,
+        "diastolic_perfusion_time_ms": round(diastolic_perfusion_ms, 1),
+        "systolic_ejection_time_ms": round(systolic_duration_ms, 1),
+        "rate_pressure_product_k": rate_pressure_product_k,
+        "supply_demand_tier": balance_tier,
+        "clinical_guidance": guidance,
+    }
+
+
 
 
 
