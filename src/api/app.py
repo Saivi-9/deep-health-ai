@@ -54,6 +54,7 @@ from src.clinical.features import (
     compute_cardiometabolic_syndrome_index,
     compute_chronotropic_reserve_profile,
     compute_pulse_pressure_stiffness_index,
+    compute_myocardial_supply_demand_index,
     RAW_CLINICAL_FEATURES,
 )
 from src.pretrained_hub import (
@@ -815,6 +816,14 @@ def evaluate_chronotropic_reserve(payload: ClinicalTriageRequest):
 def evaluate_vascular_stiffness(payload: ClinicalTriageRequest):
     """Estimates arterial pulse pressure, mean arterial pressure (MAP), and age-adjusted vascular stiffness risk."""
     result = compute_pulse_pressure_stiffness_index(payload.model_dump())
+    result["timestamp"] = datetime.now(timezone.utc).isoformat()
+    return result
+
+
+@app.post("/v1/clinical/myocardial-supply-demand", tags=["Cardiology EHR Triage"])
+def evaluate_myocardial_supply_demand(payload: ClinicalTriageRequest):
+    """Estimates subendocardial viability ratio (SEVR), diastolic coronary perfusion window, and oxygen supply-demand balance."""
+    result = compute_myocardial_supply_demand_index(payload.model_dump())
     result["timestamp"] = datetime.now(timezone.utc).isoformat()
     return result
 
