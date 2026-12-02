@@ -55,6 +55,7 @@ from src.clinical.features import (
     compute_chronotropic_reserve_profile,
     compute_pulse_pressure_stiffness_index,
     compute_myocardial_supply_demand_index,
+    compute_coronary_perfusion_pressure_profile,
     RAW_CLINICAL_FEATURES,
 )
 from src.pretrained_hub import (
@@ -824,6 +825,14 @@ def evaluate_vascular_stiffness(payload: ClinicalTriageRequest):
 def evaluate_myocardial_supply_demand(payload: ClinicalTriageRequest):
     """Estimates subendocardial viability ratio (SEVR), diastolic coronary perfusion window, and oxygen supply-demand balance."""
     result = compute_myocardial_supply_demand_index(payload.model_dump())
+    result["timestamp"] = datetime.now(timezone.utc).isoformat()
+    return result
+
+
+@app.post("/v1/clinical/coronary-perfusion-pressure", tags=["Cardiology EHR Triage"])
+def evaluate_coronary_perfusion_pressure(payload: ClinicalTriageRequest):
+    """Estimates coronary perfusion pressure (DBP - LVEDP), myocardial perfusion reserve index, and hypoperfusion risk tier."""
+    result = compute_coronary_perfusion_pressure_profile(payload.model_dump())
     result["timestamp"] = datetime.now(timezone.utc).isoformat()
     return result
 

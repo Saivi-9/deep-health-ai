@@ -560,6 +560,51 @@ def compute_myocardial_supply_demand_index(patient: Dict[str, Any]) -> Dict[str,
     }
 
 
+def compute_coronary_perfusion_pressure_profile(patient: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Estimates coronary perfusion pressure (CPP = estimated DBP - estimated LVEDP)
+    and myocardial perfusion reserve index from resting hemodynamics, ST depression
+    (oldpeak), fluoroscopic vessel involvement (ca), and exercise-induced angina.
+    """
+    age = max(18.0, float(patient.get("age", 50) or 50))
+    systolic_bp = max(80.0, float(patient.get("resting_bp", 120) or 120))
+    max_hr = max(50.0, float(patient.get("max_hr", 150) or 150))
+    oldpeak = max(0.0, float(patient.get("oldpeak", 0.0) or 0.0))
+    ca = max(0, int(patient.get("ca", 0) or 0))
+    exercise_angina = int(patient.get("exercise_angina", 0) or 0)
+
+    estimated_diastolic_bp = round(max(50.0, min(110.0, systolic_bp * 0.62 - (age - 45.0) * 0.15)), 1)
+    # Estimated LVEDP rises with ischemic stiffness (oldpeak, vessel burden, angina)
+    estimated_lvedp = round(
+        min(36.0, 10.0 + oldpeak * 4.5 + ca * 3.0 + (3.5 if exercise_angina == 1 else 0.0)),
+        1,
+    )
+    coronary_perfusion_pressure = round(max(15.0, estimated_diastolic_bp - estimated_lvedp), 1)
+    perfusion_reserve_index = round(
+        coronary_perfusion_pressure / max(1.0, (max_hr / 100.0) * 45.0),
+        3,
+    )
+
+    if coronary_perfusion_pressure < 50.0 or (ca >= 2 and oldpeak >= 2.0):
+        perfusion_tier = "CRITICAL_CORONARY_HYPOPERFUSION"
+        guidance = "Critically narrowed diastolic coronary driving pressure; expedite coronary angiography and anti-ischemic unloading."
+    elif coronary_perfusion_pressure < 62.0 or perfusion_reserve_index < 0.9:
+        perfusion_tier = "REDUCED_PERFUSION_RESERVE"
+        guidance = "Moderately reduced coronary perfusion gradient under peak workload; optimize preload/afterload and schedule stress imaging."
+    else:
+        perfusion_tier = "ADEQUATE_CORONARY_PERFUSION"
+        guidance = "Estimated diastolic coronary perfusion pressure and reserve remain within physiological range."
+
+    return {
+        "estimated_diastolic_bp_mmhg": estimated_diastolic_bp,
+        "estimated_lvedp_mmhg": estimated_lvedp,
+        "coronary_perfusion_pressure_mmhg": coronary_perfusion_pressure,
+        "myocardial_perfusion_reserve_index": perfusion_reserve_index,
+        "perfusion_tier": perfusion_tier,
+        "clinical_guidance": guidance,
+    }
+
+
 
 
 
