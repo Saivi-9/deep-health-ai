@@ -310,6 +310,51 @@ def test_clinical_myocardial_supply_demand_endpoint():
     assert data["supply_demand_tier"] == "CRITICAL_SUBENDOCARDIAL_ISCHEMIA"
 
 
+def test_clinical_coronary_perfusion_pressure_endpoint():
+    critical_payload = {
+        "age": 68,
+        "sex": 1,
+        "chest_pain_type": 3,
+        "resting_bp": 110,
+        "cholesterol": 250,
+        "fasting_bs": 1,
+        "resting_ecg": 1,
+        "max_hr": 155,
+        "exercise_angina": 1,
+        "oldpeak": 2.6,
+        "st_slope": 2,
+        "ca": 2,
+        "thal": 3,
+    }
+    res_crit = client.post("/v1/clinical/coronary-perfusion-pressure", json=critical_payload)
+    assert res_crit.status_code == 200
+    crit = res_crit.json()
+    assert crit["coronary_perfusion_pressure_mmhg"] < 50.0
+    assert crit["estimated_lvedp_mmhg"] >= 25.0
+    assert crit["perfusion_tier"] == "CRITICAL_CORONARY_HYPOPERFUSION"
+
+    healthy_payload = {
+        "age": 38,
+        "sex": 0,
+        "chest_pain_type": 4,
+        "resting_bp": 124,
+        "cholesterol": 175,
+        "fasting_bs": 0,
+        "resting_ecg": 0,
+        "max_hr": 135,
+        "exercise_angina": 0,
+        "oldpeak": 0.0,
+        "st_slope": 1,
+        "ca": 0,
+        "thal": 2,
+    }
+    res_ok = client.post("/v1/clinical/coronary-perfusion-pressure", json=healthy_payload)
+    assert res_ok.status_code == 200
+    ok = res_ok.json()
+    assert ok["coronary_perfusion_pressure_mmhg"] >= 62.0
+    assert ok["perfusion_tier"] == "ADEQUATE_CORONARY_PERFUSION"
+
+
 
 
 
