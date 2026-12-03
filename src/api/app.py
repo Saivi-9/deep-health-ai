@@ -56,6 +56,7 @@ from src.clinical.features import (
     compute_pulse_pressure_stiffness_index,
     compute_myocardial_supply_demand_index,
     compute_coronary_perfusion_pressure_profile,
+    compute_autonomic_tone_recovery_profile,
     RAW_CLINICAL_FEATURES,
 )
 from src.pretrained_hub import (
@@ -833,6 +834,14 @@ def evaluate_myocardial_supply_demand(payload: ClinicalTriageRequest):
 def evaluate_coronary_perfusion_pressure(payload: ClinicalTriageRequest):
     """Estimates coronary perfusion pressure (DBP - LVEDP), myocardial perfusion reserve index, and hypoperfusion risk tier."""
     result = compute_coronary_perfusion_pressure_profile(payload.model_dump())
+    result["timestamp"] = datetime.now(timezone.utc).isoformat()
+    return result
+
+
+@app.post("/v1/clinical/autonomic-recovery", tags=["Cardiology EHR Triage"])
+def evaluate_autonomic_recovery(payload: ClinicalTriageRequest):
+    """Estimates post-exercise 1-minute heart rate recovery (HRR) proxy, vagal reactivation balance, and autonomic risk tier."""
+    result = compute_autonomic_tone_recovery_profile(payload.model_dump())
     result["timestamp"] = datetime.now(timezone.utc).isoformat()
     return result
 
