@@ -355,6 +355,53 @@ def test_clinical_coronary_perfusion_pressure_endpoint():
     assert ok["perfusion_tier"] == "ADEQUATE_CORONARY_PERFUSION"
 
 
+def test_clinical_autonomic_recovery_endpoint():
+    blunted_payload = {
+        "age": 65,
+        "sex": 1,
+        "chest_pain_type": 1,
+        "resting_bp": 162,
+        "cholesterol": 248,
+        "fasting_bs": 1,
+        "resting_ecg": 1,
+        "max_hr": 108,
+        "exercise_angina": 1,
+        "oldpeak": 2.4,
+        "st_slope": 3,
+        "ca": 2,
+        "thal": 3,
+    }
+    res_blunted = client.post("/v1/clinical/autonomic-recovery", json=blunted_payload)
+    assert res_blunted.status_code == 200
+    d1 = res_blunted.json()
+    assert d1["age_predicted_max_hr_bpm"] == 155.0
+    assert d1["estimated_hrr_1min_bpm"] < 12.0
+    assert d1["autonomic_balance_index"] < 45.0
+    assert d1["autonomic_recovery_tier"] == "SEVERELY_BLUNTED_HR_RECOVERY"
+
+    preserved_payload = {
+        "age": 36,
+        "sex": 0,
+        "chest_pain_type": 4,
+        "resting_bp": 116,
+        "cholesterol": 178,
+        "fasting_bs": 0,
+        "resting_ecg": 0,
+        "max_hr": 178,
+        "exercise_angina": 0,
+        "oldpeak": 0.0,
+        "st_slope": 1,
+        "ca": 0,
+        "thal": 2,
+    }
+    res_ok = client.post("/v1/clinical/autonomic-recovery", json=preserved_payload)
+    assert res_ok.status_code == 200
+    d2 = res_ok.json()
+    assert d2["estimated_hrr_1min_bpm"] >= 18.0
+    assert d2["autonomic_balance_index"] >= 65.0
+    assert d2["autonomic_recovery_tier"] == "PRESERVED_AUTONOMIC_RECOVERY"
+
+
 
 
 

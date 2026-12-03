@@ -605,6 +605,58 @@ def compute_coronary_perfusion_pressure_profile(patient: Dict[str, Any]) -> Dict
     }
 
 
+def compute_autonomic_tone_recovery_profile(patient: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Estimates post-exercise 1-minute heart rate recovery (HRR) proxy, chronotropic
+    reserve utilization, and vagal reactivation balance from resting hemodynamics,
+    peak heart rate, ST-segment morphology, and ischemic triggers.
+    """
+    age = max(18.0, float(patient.get("age", 50) or 50))
+    resting_bp = max(80.0, float(patient.get("resting_bp", 120) or 120))
+    max_hr = max(50.0, float(patient.get("max_hr", 150) or 150))
+    oldpeak = max(0.0, float(patient.get("oldpeak", 0.0) or 0.0))
+    exercise_angina = int(patient.get("exercise_angina", 0) or 0)
+    st_slope = int(patient.get("st_slope", 2) or 2)
+    fasting_bs = int(patient.get("fasting_bs", 0) or 0)
+
+    age_predicted_max_hr = round(max(60.0, 220.0 - age), 1)
+    hr_reserve_ratio = round(min(1.2, max_hr / age_predicted_max_hr), 3)
+
+    base_hrr = max_hr * 0.22 * hr_reserve_ratio
+    slope_penalty = 5.5 if st_slope >= 3 else (3.0 if st_slope == 2 else 0.0)
+    ischemic_penalty = (
+        oldpeak * 3.8
+        + slope_penalty
+        + (4.5 if exercise_angina == 1 else 0.0)
+        + (2.0 if fasting_bs == 1 else 0.0)
+        + max(0.0, (resting_bp - 130.0) * 0.08)
+    )
+    estimated_hrr_1min = round(max(4.0, base_hrr - ischemic_penalty), 1)
+    autonomic_balance_index = round(
+        max(0.0, min(100.0, (estimated_hrr_1min / 30.0) * 70.0 + hr_reserve_ratio * 30.0 - oldpeak * 5.0)),
+        1,
+    )
+
+    if estimated_hrr_1min < 12.0 or (autonomic_balance_index < 45.0 and exercise_angina == 1):
+        recovery_tier = "SEVERELY_BLUNTED_HR_RECOVERY"
+        guidance = "Markedly blunted post-exercise vagal reactivation; high autonomic cardiovascular risk—prioritize ischemia and arrhythmia evaluation."
+    elif estimated_hrr_1min < 18.0 or autonomic_balance_index < 65.0:
+        recovery_tier = "IMPAIRED_VAGAL_REACTIVATION"
+        guidance = "Suboptimal parasympathetic heart rate recovery reserve; evaluate autonomic conditioning, glycemic control, and beta-adrenergic tone."
+    else:
+        recovery_tier = "PRESERVED_AUTONOMIC_RECOVERY"
+        guidance = "Estimated 1-minute heart rate recovery and autonomic vagal balance remain within physiological reference bounds."
+
+    return {
+        "age_predicted_max_hr_bpm": age_predicted_max_hr,
+        "hr_reserve_utilization_ratio": hr_reserve_ratio,
+        "estimated_hrr_1min_bpm": estimated_hrr_1min,
+        "autonomic_balance_index": autonomic_balance_index,
+        "autonomic_recovery_tier": recovery_tier,
+        "clinical_guidance": guidance,
+    }
+
+
 
 
 
