@@ -402,6 +402,54 @@ def test_clinical_autonomic_recovery_endpoint():
     assert d2["autonomic_recovery_tier"] == "PRESERVED_AUTONOMIC_RECOVERY"
 
 
+def test_clinical_ventricular_workload_reserve_endpoint():
+    strain_payload = {
+        "age": 67,
+        "sex": 1,
+        "chest_pain_type": 1,
+        "resting_bp": 168,
+        "cholesterol": 255,
+        "fasting_bs": 1,
+        "resting_ecg": 1,
+        "max_hr": 112,
+        "exercise_angina": 1,
+        "oldpeak": 2.5,
+        "st_slope": 3,
+        "ca": 2,
+        "thal": 3,
+    }
+    res_strain = client.post("/v1/clinical/ventricular-workload-reserve", json=strain_payload)
+    assert res_strain.status_code == 200
+    s1 = res_strain.json()
+    assert s1["mvo2_proxy_ml_per_100g_min"] > 4.0
+    assert s1["lv_workload_strain_index"] >= 55.0
+    assert s1["cardiac_reserve_headroom_pct"] <= 45.0
+    assert s1["ventricular_workload_tier"] == "CRITICAL_VENTRICULAR_STRAIN"
+
+    preserved_payload = {
+        "age": 35,
+        "sex": 0,
+        "chest_pain_type": 4,
+        "resting_bp": 114,
+        "cholesterol": 172,
+        "fasting_bs": 0,
+        "resting_ecg": 0,
+        "max_hr": 168,
+        "exercise_angina": 0,
+        "oldpeak": 0.0,
+        "st_slope": 1,
+        "ca": 0,
+        "thal": 2,
+    }
+    res_ok = client.post("/v1/clinical/ventricular-workload-reserve", json=preserved_payload)
+    assert res_ok.status_code == 200
+    s2 = res_ok.json()
+    assert s2["lv_workload_strain_index"] < 30.0
+    assert s2["cardiac_reserve_headroom_pct"] > 70.0
+    assert s2["ventricular_workload_tier"] == "PRESERVED_VENTRICULAR_RESERVE"
+
+
+
 
 
 

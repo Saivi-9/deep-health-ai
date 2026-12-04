@@ -657,6 +657,63 @@ def compute_autonomic_tone_recovery_profile(patient: Dict[str, Any]) -> Dict[str
     }
 
 
+def compute_ventricular_workload_reserve_profile(patient: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Estimates myocardial oxygen consumption (MVO2 proxy), left ventricular workload
+    strain index, and cardiovascular reserve headroom from resting BP, peak HR,
+    age, ischemic ST depression (oldpeak), exercise angina, and fluoroscopic vessels.
+    """
+    age = max(18.0, float(patient.get("age", 50) or 50))
+    resting_bp = max(80.0, float(patient.get("resting_bp", 120) or 120))
+    max_hr = max(50.0, float(patient.get("max_hr", 150) or 150))
+    oldpeak = max(0.0, float(patient.get("oldpeak", 0.0) or 0.0))
+    ca = max(0, int(patient.get("ca", 0) or 0))
+    exercise_angina = int(patient.get("exercise_angina", 0) or 0)
+
+    rpp = resting_bp * max_hr
+    # Gobel linear calibration approximation: MVO2 (mL/100g/min) ≈ 0.0014 * RPP - 6.3
+    mvo2_proxy = round(max(4.0, 0.0014 * rpp - 6.3), 2)
+
+    age_predicted_max = max(60.0, 220.0 - age)
+    hr_utilization_pct = round(min(115.0, (max_hr / age_predicted_max) * 100.0), 1)
+
+    strain_index = round(
+        max(
+            0.0,
+            min(
+                100.0,
+                (max(0.0, resting_bp - 115.0) * 0.45)
+                + (oldpeak * 11.5)
+                + (ca * 9.0)
+                + (12.0 if exercise_angina == 1 else 0.0)
+                + max(0.0, (140.0 - max_hr) * 0.25),
+            ),
+        ),
+        1,
+    )
+    reserve_headroom_pct = round(max(0.0, min(100.0, 100.0 - strain_index)), 1)
+
+    if strain_index >= 55.0 or (ca >= 2 and oldpeak >= 2.0):
+        workload_tier = "CRITICAL_VENTRICULAR_STRAIN"
+        guidance = "Elevated myocardial oxygen demand with marked left ventricular strain; prioritize unloading therapy and ischemic workup."
+    elif strain_index >= 30.0 or mvo2_proxy >= 24.0:
+        workload_tier = "MODERATE_WORKLOAD_LIMITATION"
+        guidance = "Moderate ventricular workload strain and narrowed reserve headroom; optimize afterload and heart-rate control."
+    else:
+        workload_tier = "PRESERVED_VENTRICULAR_RESERVE"
+        guidance = "Myocardial workload and ventricular reserve headroom remain within physiological tolerance."
+
+    return {
+        "mvo2_proxy_ml_per_100g_min": mvo2_proxy,
+        "hr_utilization_pct": hr_utilization_pct,
+        "lv_workload_strain_index": strain_index,
+        "cardiac_reserve_headroom_pct": reserve_headroom_pct,
+        "ventricular_workload_tier": workload_tier,
+        "clinical_guidance": guidance,
+    }
+
+
+
 
 
 
