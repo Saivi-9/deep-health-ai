@@ -57,6 +57,7 @@ from src.clinical.features import (
     compute_myocardial_supply_demand_index,
     compute_coronary_perfusion_pressure_profile,
     compute_autonomic_tone_recovery_profile,
+    compute_ventricular_workload_reserve_profile,
     RAW_CLINICAL_FEATURES,
 )
 from src.pretrained_hub import (
@@ -842,6 +843,14 @@ def evaluate_coronary_perfusion_pressure(payload: ClinicalTriageRequest):
 def evaluate_autonomic_recovery(payload: ClinicalTriageRequest):
     """Estimates post-exercise 1-minute heart rate recovery (HRR) proxy, vagal reactivation balance, and autonomic risk tier."""
     result = compute_autonomic_tone_recovery_profile(payload.model_dump())
+    result["timestamp"] = datetime.now(timezone.utc).isoformat()
+    return result
+
+
+@app.post("/v1/clinical/ventricular-workload-reserve", tags=["Cardiology EHR Triage"])
+def evaluate_ventricular_workload_reserve(payload: ClinicalTriageRequest):
+    """Estimates MVO2 proxy, left ventricular workload strain index, and cardiac reserve headroom."""
+    result = compute_ventricular_workload_reserve_profile(payload.model_dump())
     result["timestamp"] = datetime.now(timezone.utc).isoformat()
     return result
 
