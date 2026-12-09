@@ -713,6 +713,58 @@ def compute_ventricular_workload_reserve_profile(patient: Dict[str, Any]) -> Dic
     }
 
 
+def compute_atherogenic_vascular_burden_profile(patient: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Estimates atherogenic lipid burden, vascular calcification proxy, and composite
+    coronary plaque risk score from cholesterol, fasting blood sugar, resting BP,
+    age, fluoroscopic vessels (ca), and thalassemia defect indicator (thal).
+    """
+    age = max(18.0, float(patient.get("age", 50) or 50))
+    resting_bp = max(80.0, float(patient.get("resting_bp", 120) or 120))
+    cholesterol = max(100.0, float(patient.get("cholesterol", 200) or 200))
+    fasting_bs = int(patient.get("fasting_bs", 0) or 0)
+    ca = max(0, int(patient.get("ca", 0) or 0))
+    thal = int(patient.get("thal", 2) or 2)
+
+    atherogenic_lipid_index = round(
+        max(0.0, ((cholesterol - 150.0) / 100.0) + (0.35 if fasting_bs == 1 else 0.0)),
+        3,
+    )
+    vascular_calcification_proxy = round(
+        min(
+            100.0,
+            (ca * 22.0)
+            + max(0.0, (age - 40.0) * 0.65)
+            + max(0.0, (resting_bp - 120.0) * 0.35)
+            + (10.0 if fasting_bs == 1 else 0.0),
+        ),
+        1,
+    )
+    thal_penalty = 12.0 if thal in (1, 3) else 0.0
+    composite_plaque_score = round(
+        max(0.0, min(100.0, atherogenic_lipid_index * 24.0 + vascular_calcification_proxy * 0.55 + thal_penalty)),
+        1,
+    )
+
+    if composite_plaque_score >= 60.0 or (ca >= 2 and cholesterol >= 240.0):
+        burden_tier = "HIGH_ATHEROGENIC_PLAQUE_BURDEN"
+        guidance = "High estimated atherosclerotic plaque and calcification burden; prioritize intensive statin therapy, BP lowering, and coronary imaging."
+    elif composite_plaque_score >= 32.0 or cholesterol >= 220.0:
+        burden_tier = "MODERATE_VASCULAR_RISK"
+        guidance = "Moderate atherogenic vascular burden; optimize LDL/non-HDL lipid targets, glycemic balance, and preventive cardiology follow-up."
+    else:
+        burden_tier = "LOW_ATHEROGENIC_BURDEN"
+        guidance = "Low estimated atherogenic lipid and vascular calcification burden; maintain preventive lifestyle and periodic lipid screening."
+
+    return {
+        "atherogenic_lipid_index": atherogenic_lipid_index,
+        "vascular_calcification_proxy": vascular_calcification_proxy,
+        "composite_plaque_burden_score": composite_plaque_score,
+        "atherogenic_burden_tier": burden_tier,
+        "clinical_guidance": guidance,
+    }
+
+
 
 
 

@@ -449,6 +449,52 @@ def test_clinical_ventricular_workload_reserve_endpoint():
     assert s2["ventricular_workload_tier"] == "PRESERVED_VENTRICULAR_RESERVE"
 
 
+def test_clinical_atherogenic_vascular_burden_endpoint():
+    high_payload = {
+        "age": 68,
+        "sex": 1,
+        "chest_pain_type": 1,
+        "resting_bp": 164,
+        "cholesterol": 295,
+        "fasting_bs": 1,
+        "resting_ecg": 1,
+        "max_hr": 122,
+        "exercise_angina": 1,
+        "oldpeak": 2.1,
+        "st_slope": 3,
+        "ca": 2,
+        "thal": 3,
+    }
+    res_high = client.post("/v1/clinical/atherogenic-vascular-burden", json=high_payload)
+    assert res_high.status_code == 200
+    d1 = res_high.json()
+    assert d1["atherogenic_lipid_index"] > 1.5
+    assert d1["vascular_calcification_proxy"] >= 60.0
+    assert d1["composite_plaque_burden_score"] >= 60.0
+    assert d1["atherogenic_burden_tier"] == "HIGH_ATHEROGENIC_PLAQUE_BURDEN"
+
+    low_payload = {
+        "age": 34,
+        "sex": 0,
+        "chest_pain_type": 4,
+        "resting_bp": 112,
+        "cholesterol": 162,
+        "fasting_bs": 0,
+        "resting_ecg": 0,
+        "max_hr": 176,
+        "exercise_angina": 0,
+        "oldpeak": 0.0,
+        "st_slope": 1,
+        "ca": 0,
+        "thal": 2,
+    }
+    res_low = client.post("/v1/clinical/atherogenic-vascular-burden", json=low_payload)
+    assert res_low.status_code == 200
+    d2 = res_low.json()
+    assert d2["composite_plaque_burden_score"] < 32.0
+    assert d2["atherogenic_burden_tier"] == "LOW_ATHEROGENIC_BURDEN"
+
+
 
 
 
