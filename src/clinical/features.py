@@ -713,6 +713,56 @@ def compute_ventricular_workload_reserve_profile(patient: Dict[str, Any]) -> Dic
     }
 
 
+def compute_coronary_calcium_plaque_risk(patient: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Estimates coronary atherosclerotic plaque burden (Agatston CAC score proxy),
+    age-adjusted plaque percentile, and multi-vessel involvement risk from fluoroscopic
+    vessel count (ca), thallium perfusion defect, lipids, glycemic state, BP, and age.
+    """
+    age = max(18.0, float(patient.get("age", 50) or 50))
+    sex = int(patient.get("sex", 1) or 0)
+    resting_bp = max(80.0, float(patient.get("resting_bp", 120) or 120))
+    cholesterol = float(patient.get("cholesterol", 190) or 190)
+    fasting_bs = int(patient.get("fasting_bs", 0) or 0)
+    oldpeak = max(0.0, float(patient.get("oldpeak", 0.0) or 0.0))
+    ca = max(0, int(patient.get("ca", 0) or 0))
+    thal = int(patient.get("thal", 2) or 2)
+
+    vessel_base = ca * 145.0
+    age_accel = max(0.0, age - 45.0) * (3.2 if sex == 1 else 2.2)
+    lipid_burden = max(0.0, cholesterol - 190.0) * 0.65
+    metabolic_burden = 45.0 if fasting_bs == 1 else 0.0
+    bp_burden = max(0.0, resting_bp - 125.0) * 0.9
+    perfusion_burden = 75.0 if thal == 3 else (40.0 if thal == 1 else 0.0)
+    ischemic_burden = oldpeak * 22.0
+
+    estimated_cac = round(
+        max(0.0, vessel_base + age_accel + lipid_burden + metabolic_burden + bp_burden + perfusion_burden + ischemic_burden),
+        1,
+    )
+    plaque_percentile = round(min(99.0, max(1.0, (estimated_cac / 520.0) * 90.0 + (ca * 4.0))), 1)
+    multi_vessel = ca >= 2
+
+    if estimated_cac >= 400.0 or multi_vessel:
+        plaque_tier = "EXTENSIVE_CORONARY_PLAQUE"
+        guidance = "High estimated calcified coronary plaque burden; prioritize aggressive statin/antiplatelet therapy and coronary CT/angiography review."
+    elif estimated_cac >= 100.0 or ca == 1:
+        plaque_tier = "MODERATE_ATHEROSCLEROTIC_PLAQUE"
+        guidance = "Moderate atherosclerotic plaque risk; initiate structured lipid lowering, BP control, and preventive cardiology follow-up."
+    else:
+        plaque_tier = "MINIMAL_PLAQUE_BURDEN"
+        guidance = "Low estimated coronary calcium plaque burden; maintain guideline-directed lifestyle and routine risk-factor surveillance."
+
+    return {
+        "estimated_cac_score_agatston": estimated_cac,
+        "plaque_burden_percentile": plaque_percentile,
+        "fluoroscopic_vessels_involved": ca,
+        "multi_vessel_involvement": multi_vessel,
+        "plaque_risk_tier": plaque_tier,
+        "clinical_guidance": guidance,
+    }
+
+
 
 
 
