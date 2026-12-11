@@ -449,6 +449,53 @@ def test_clinical_ventricular_workload_reserve_endpoint():
     assert s2["ventricular_workload_tier"] == "PRESERVED_VENTRICULAR_RESERVE"
 
 
+def test_clinical_coronary_plaque_risk_endpoint():
+    extensive_payload = {
+        "age": 68,
+        "sex": 1,
+        "chest_pain_type": 1,
+        "resting_bp": 162,
+        "cholesterol": 268,
+        "fasting_bs": 1,
+        "resting_ecg": 1,
+        "max_hr": 118,
+        "exercise_angina": 1,
+        "oldpeak": 2.4,
+        "st_slope": 3,
+        "ca": 2,
+        "thal": 3,
+    }
+    res_ext = client.post("/v1/clinical/coronary-plaque-risk", json=extensive_payload)
+    assert res_ext.status_code == 200
+    p1 = res_ext.json()
+    assert p1["estimated_cac_score_agatston"] >= 400.0
+    assert p1["multi_vessel_involvement"] is True
+    assert p1["fluoroscopic_vessels_involved"] == 2
+    assert p1["plaque_risk_tier"] == "EXTENSIVE_CORONARY_PLAQUE"
+
+    minimal_payload = {
+        "age": 34,
+        "sex": 0,
+        "chest_pain_type": 4,
+        "resting_bp": 114,
+        "cholesterol": 172,
+        "fasting_bs": 0,
+        "resting_ecg": 0,
+        "max_hr": 170,
+        "exercise_angina": 0,
+        "oldpeak": 0.0,
+        "st_slope": 1,
+        "ca": 0,
+        "thal": 2,
+    }
+    res_min = client.post("/v1/clinical/coronary-plaque-risk", json=minimal_payload)
+    assert res_min.status_code == 200
+    p2 = res_min.json()
+    assert p2["estimated_cac_score_agatston"] < 100.0
+    assert p2["multi_vessel_involvement"] is False
+    assert p2["plaque_risk_tier"] == "MINIMAL_PLAQUE_BURDEN"
+
+
 
 
 

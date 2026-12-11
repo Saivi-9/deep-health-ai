@@ -58,6 +58,7 @@ from src.clinical.features import (
     compute_coronary_perfusion_pressure_profile,
     compute_autonomic_tone_recovery_profile,
     compute_ventricular_workload_reserve_profile,
+    compute_coronary_calcium_plaque_risk,
     RAW_CLINICAL_FEATURES,
 )
 from src.pretrained_hub import (
@@ -851,6 +852,14 @@ def evaluate_autonomic_recovery(payload: ClinicalTriageRequest):
 def evaluate_ventricular_workload_reserve(payload: ClinicalTriageRequest):
     """Estimates MVO2 proxy, left ventricular workload strain index, and cardiac reserve headroom."""
     result = compute_ventricular_workload_reserve_profile(payload.model_dump())
+    result["timestamp"] = datetime.now(timezone.utc).isoformat()
+    return result
+
+
+@app.post("/v1/clinical/coronary-plaque-risk", tags=["Cardiology EHR Triage"])
+def evaluate_coronary_plaque_risk(payload: ClinicalTriageRequest):
+    """Estimates coronary calcium plaque burden (Agatston proxy), percentile, and multi-vessel risk tier."""
+    result = compute_coronary_calcium_plaque_risk(payload.model_dump())
     result["timestamp"] = datetime.now(timezone.utc).isoformat()
     return result
 
