@@ -763,6 +763,61 @@ def compute_coronary_calcium_plaque_risk(patient: Dict[str, Any]) -> Dict[str, A
     }
 
 
+def compute_diastolic_filling_stiffness_profile(patient: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Estimates left ventricular diastolic filling pressure proxy (E/e' surrogate),
+    myocardial relaxation impairment index, and HFpEF risk tier from age, resting BP,
+    fasting glycemic status, resting ECG hypertrophy/ST findings, oldpeak, and peak HR.
+    """
+    age = max(18.0, float(patient.get("age", 50) or 50))
+    resting_bp = max(80.0, float(patient.get("resting_bp", 120) or 120))
+    max_hr = max(50.0, float(patient.get("max_hr", 150) or 150))
+    fasting_bs = int(patient.get("fasting_bs", 0) or 0)
+    resting_ecg = int(patient.get("resting_ecg", 0) or 0)
+    oldpeak = max(0.0, float(patient.get("oldpeak", 0.0) or 0.0))
+
+    # Non-invasive E/e' surrogate rising with age, afterload, LVH/ECG abnormalities, and ischemia
+    estimated_e_eprime = round(
+        max(
+            5.5,
+            6.0
+            + max(0.0, age - 40.0) * 0.12
+            + max(0.0, resting_bp - 120.0) * 0.06
+            + (1.8 if resting_ecg >= 1 else 0.0)
+            + (1.2 if fasting_bs == 1 else 0.0)
+            + oldpeak * 1.1,
+        ),
+        2,
+    )
+    relaxation_impairment_index = round(
+        max(
+            0.0,
+            min(
+                100.0,
+                (estimated_e_eprime - 6.0) * 7.5 + max(0.0, (145.0 - max_hr) * 0.35),
+            ),
+        ),
+        1,
+    )
+
+    if estimated_e_eprime >= 14.0 or relaxation_impairment_index >= 65.0:
+        diastolic_tier = "ELEVATED_FILLING_PRESSURE_HFPEF_RISK"
+        guidance = "Elevated estimated LV filling pressure (E/e' surrogate >= 14); evaluate with Doppler echocardiography and aggressive BP/volume control."
+    elif estimated_e_eprime >= 10.0 or relaxation_impairment_index >= 35.0:
+        diastolic_tier = "IMPAIRED_RELAXATION_GRADE_I"
+        guidance = "Mild-to-moderate diastolic relaxation impairment; optimize antihypertensive therapy, glycemic balance, and aerobic conditioning."
+    else:
+        diastolic_tier = "NORMAL_DIASTOLIC_COMPLIANCE"
+        guidance = "Estimated LV diastolic filling pressure and ventricular relaxation remain within physiological bounds."
+
+    return {
+        "estimated_e_eprime_ratio": estimated_e_eprime,
+        "relaxation_impairment_index": relaxation_impairment_index,
+        "diastolic_compliance_tier": diastolic_tier,
+        "clinical_guidance": guidance,
+    }
+
+
 
 
 

@@ -496,6 +496,51 @@ def test_clinical_coronary_plaque_risk_endpoint():
     assert p2["plaque_risk_tier"] == "MINIMAL_PLAQUE_BURDEN"
 
 
+def test_clinical_diastolic_stiffness_endpoint():
+    stiff_payload = {
+        "age": 72,
+        "sex": 1,
+        "chest_pain_type": 1,
+        "resting_bp": 168,
+        "cholesterol": 250,
+        "fasting_bs": 1,
+        "resting_ecg": 2,
+        "max_hr": 108,
+        "exercise_angina": 1,
+        "oldpeak": 2.2,
+        "st_slope": 3,
+        "ca": 2,
+        "thal": 3,
+    }
+    res_high = client.post("/v1/clinical/diastolic-stiffness", json=stiff_payload)
+    assert res_high.status_code == 200
+    d1 = res_high.json()
+    assert d1["estimated_e_eprime_ratio"] >= 14.0
+    assert d1["relaxation_impairment_index"] >= 65.0
+    assert d1["diastolic_compliance_tier"] == "ELEVATED_FILLING_PRESSURE_HFPEF_RISK"
+
+    normal_payload = {
+        "age": 32,
+        "sex": 0,
+        "chest_pain_type": 4,
+        "resting_bp": 112,
+        "cholesterol": 170,
+        "fasting_bs": 0,
+        "resting_ecg": 0,
+        "max_hr": 176,
+        "exercise_angina": 0,
+        "oldpeak": 0.0,
+        "st_slope": 1,
+        "ca": 0,
+        "thal": 2,
+    }
+    res_ok = client.post("/v1/clinical/diastolic-stiffness", json=normal_payload)
+    assert res_ok.status_code == 200
+    d2 = res_ok.json()
+    assert d2["estimated_e_eprime_ratio"] < 10.0
+    assert d2["diastolic_compliance_tier"] == "NORMAL_DIASTOLIC_COMPLIANCE"
+
+
 
 
 

@@ -59,6 +59,7 @@ from src.clinical.features import (
     compute_autonomic_tone_recovery_profile,
     compute_ventricular_workload_reserve_profile,
     compute_coronary_calcium_plaque_risk,
+    compute_diastolic_filling_stiffness_profile,
     RAW_CLINICAL_FEATURES,
 )
 from src.pretrained_hub import (
@@ -860,6 +861,14 @@ def evaluate_ventricular_workload_reserve(payload: ClinicalTriageRequest):
 def evaluate_coronary_plaque_risk(payload: ClinicalTriageRequest):
     """Estimates coronary calcium plaque burden (Agatston proxy), percentile, and multi-vessel risk tier."""
     result = compute_coronary_calcium_plaque_risk(payload.model_dump())
+    result["timestamp"] = datetime.now(timezone.utc).isoformat()
+    return result
+
+
+@app.post("/v1/clinical/diastolic-stiffness", tags=["Cardiology EHR Triage"])
+def evaluate_diastolic_stiffness(payload: ClinicalTriageRequest):
+    """Estimates LV diastolic filling pressure (E/e' surrogate), relaxation impairment index, and HFpEF risk tier."""
+    result = compute_diastolic_filling_stiffness_profile(payload.model_dump())
     result["timestamp"] = datetime.now(timezone.utc).isoformat()
     return result
 
