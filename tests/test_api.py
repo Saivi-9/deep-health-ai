@@ -541,6 +541,52 @@ def test_clinical_diastolic_stiffness_endpoint():
     assert d2["diastolic_compliance_tier"] == "NORMAL_DIASTOLIC_COMPLIANCE"
 
 
+def test_clinical_ventricular_arterial_coupling_endpoint():
+    uncoupled_payload = {
+        "age": 70,
+        "sex": 1,
+        "chest_pain_type": 1,
+        "resting_bp": 172,
+        "cholesterol": 260,
+        "fasting_bs": 1,
+        "resting_ecg": 1,
+        "max_hr": 106,
+        "exercise_angina": 1,
+        "oldpeak": 2.6,
+        "st_slope": 3,
+        "ca": 2,
+        "thal": 3,
+    }
+    res_high = client.post("/v1/clinical/ventricular-arterial-coupling", json=uncoupled_payload)
+    assert res_high.status_code == 200
+    c1 = res_high.json()
+    assert c1["ea_proxy_mmhg_per_ml"] > c1["ees_proxy_mmhg_per_ml"]
+    assert c1["va_coupling_ratio"] >= 1.45
+    assert c1["va_coupling_tier"] == "SEVERE_VA_UNCOUPLING"
+
+    optimal_payload = {
+        "age": 34,
+        "sex": 0,
+        "chest_pain_type": 4,
+        "resting_bp": 114,
+        "cholesterol": 175,
+        "fasting_bs": 0,
+        "resting_ecg": 0,
+        "max_hr": 174,
+        "exercise_angina": 0,
+        "oldpeak": 0.0,
+        "st_slope": 1,
+        "ca": 0,
+        "thal": 2,
+    }
+    res_ok = client.post("/v1/clinical/ventricular-arterial-coupling", json=optimal_payload)
+    assert res_ok.status_code == 200
+    c2 = res_ok.json()
+    assert c2["va_coupling_ratio"] < 1.1
+    assert c2["mechanical_efficiency_pct"] >= 62.0
+    assert c2["va_coupling_tier"] == "OPTIMAL_VA_COUPLING"
+
+
 
 
 

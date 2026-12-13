@@ -818,6 +818,53 @@ def compute_diastolic_filling_stiffness_profile(patient: Dict[str, Any]) -> Dict
     }
 
 
+def compute_ventricular_arterial_coupling_profile(patient: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Estimates Effective Arterial Elastance (Ea proxy), End-Systolic LV Elastance (Ees proxy),
+    Ventricular-Arterial Coupling Ratio (Ea/Ees), and mechanical efficiency from resting BP,
+    peak heart rate, age, ST depression (oldpeak), exercise angina, and fluoroscopic vessels.
+    """
+    age = max(18.0, float(patient.get("age", 50) or 50))
+    resting_bp = max(80.0, float(patient.get("resting_bp", 120) or 120))
+    max_hr = max(50.0, float(patient.get("max_hr", 150) or 150))
+    oldpeak = max(0.0, float(patient.get("oldpeak", 0.0) or 0.0))
+    ca = max(0, int(patient.get("ca", 0) or 0))
+    exercise_angina = int(patient.get("exercise_angina", 0) or 0)
+
+    # End-systolic pressure ≈ 0.9 * SBP; stroke volume proxy decreases with age/ischemia
+    end_systolic_bp = 0.9 * resting_bp
+    sv_proxy_ml = max(35.0, 78.0 - max(0.0, age - 40.0) * 0.35 - oldpeak * 4.5 - ca * 4.0)
+    ea_proxy = round(end_systolic_bp / sv_proxy_ml, 3)
+
+    # End-systolic elastance proxy reflects contractile reserve adjusted for ischemia/angina
+    hr_factor = min(1.15, max(0.65, max_hr / 155.0))
+    ischemic_attenuation = max(0.45, 1.0 - oldpeak * 0.09 - ca * 0.08 - (0.1 if exercise_angina == 1 else 0.0))
+    ees_proxy = round(max(0.8, 2.35 * hr_factor * ischemic_attenuation), 3)
+
+    va_ratio = round(ea_proxy / max(0.1, ees_proxy), 3)
+    # Mechanical efficiency peaks near Ea/Ees ≈ 0.5-1.0 and falls as Ea/Ees > 1.2
+    efficiency_pct = round(max(15.0, min(95.0, 100.0 / (1.0 + 0.5 * va_ratio))), 1)
+
+    if va_ratio >= 1.45 or (ca >= 2 and oldpeak >= 2.0):
+        coupling_tier = "SEVERE_VA_UNCOUPLING"
+        guidance = "Marked ventricular-arterial afterload mismatch (Ea/Ees >= 1.45); prioritize arterial vasodilation, afterload unloading, and ischemia evaluation."
+    elif va_ratio >= 1.1 or efficiency_pct < 62.0:
+        coupling_tier = "BORDERLINE_AFTERLOAD_MISMATCH"
+        guidance = "Suboptimal ventricular-arterial mechanical efficiency; optimize blood pressure targets and myocardial contractile reserve."
+    else:
+        coupling_tier = "OPTIMAL_VA_COUPLING"
+        guidance = "Ventricular-arterial elastance coupling ratio and mechanical efficiency remain within physiological bounds."
+
+    return {
+        "ea_proxy_mmhg_per_ml": ea_proxy,
+        "ees_proxy_mmhg_per_ml": ees_proxy,
+        "va_coupling_ratio": va_ratio,
+        "mechanical_efficiency_pct": efficiency_pct,
+        "va_coupling_tier": coupling_tier,
+        "clinical_guidance": guidance,
+    }
+
+
 
 
 
