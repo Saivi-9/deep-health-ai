@@ -61,6 +61,7 @@ from src.clinical.features import (
     compute_coronary_calcium_plaque_risk,
     compute_diastolic_filling_stiffness_profile,
     compute_ventricular_arterial_coupling_profile,
+    compute_aortic_wave_reflection_profile,
     RAW_CLINICAL_FEATURES,
 )
 from src.pretrained_hub import (
@@ -878,6 +879,14 @@ def evaluate_diastolic_stiffness(payload: ClinicalTriageRequest):
 def evaluate_ventricular_arterial_coupling(payload: ClinicalTriageRequest):
     """Estimates effective arterial elastance (Ea), LV elastance (Ees), Ea/Ees coupling ratio, and mechanical efficiency."""
     result = compute_ventricular_arterial_coupling_profile(payload.model_dump())
+    result["timestamp"] = datetime.now(timezone.utc).isoformat()
+    return result
+
+
+@app.post("/v1/clinical/aortic-wave-reflection", tags=["Cardiology EHR Triage"])
+def evaluate_aortic_wave_reflection(payload: ClinicalTriageRequest):
+    """Estimates aortic PWV proxy, central augmentation index, and pulse pressure amplification tier."""
+    result = compute_aortic_wave_reflection_profile(payload.model_dump())
     result["timestamp"] = datetime.now(timezone.utc).isoformat()
     return result
 
