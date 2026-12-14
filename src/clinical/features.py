@@ -865,6 +865,68 @@ def compute_ventricular_arterial_coupling_profile(patient: Dict[str, Any]) -> Di
     }
 
 
+def compute_aortic_wave_reflection_profile(patient: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Estimates Central Augmentation Index (AIx proxy), Aortic Pulse Wave Velocity (PWV proxy),
+    and Central-to-Peripheral Pulse Pressure Amplification from age, resting BP, peak HR,
+    cholesterol, fasting glycemic state, and ST depression (oldpeak).
+    """
+    age = max(18.0, float(patient.get("age", 50) or 50))
+    resting_bp = max(80.0, float(patient.get("resting_bp", 120) or 120))
+    max_hr = max(50.0, float(patient.get("max_hr", 150) or 150))
+    cholesterol = max(100.0, float(patient.get("cholesterol", 200) or 200))
+    fasting_bs = int(patient.get("fasting_bs", 0) or 0)
+    oldpeak = max(0.0, float(patient.get("oldpeak", 0.0) or 0.0))
+
+    # Aortic PWV proxy (m/s): baseline ~5.8 rising with age, SBP, glycemic & lipid stiffening
+    aortic_pwv = round(
+        max(
+            4.8,
+            5.8
+            + max(0.0, age - 30.0) * 0.095
+            + max(0.0, resting_bp - 115.0) * 0.045
+            + (0.9 if fasting_bs == 1 else 0.0)
+            + max(0.0, cholesterol - 200.0) * 0.008,
+        ),
+        2,
+    )
+    # Central Augmentation Index proxy (%)
+    augmentation_index = round(
+        max(
+            -5.0,
+            min(
+                55.0,
+                8.0
+                + (age - 35.0) * 0.55
+                + max(0.0, resting_bp - 120.0) * 0.22
+                + oldpeak * 2.5
+                - max(0.0, max_hr - 150.0) * 0.12,
+            ),
+        ),
+        1,
+    )
+    # Pulse pressure amplification falls toward 1.0 as central aorta stiffens
+    pp_amplification = round(max(1.0, min(1.65, 1.55 - (aortic_pwv - 5.5) * 0.075)), 3)
+
+    if aortic_pwv >= 10.5 or augmentation_index >= 35.0:
+        reflection_tier = "MARKED_AORTIC_STIFFENING"
+        guidance = "Elevated aortic pulse wave velocity (>= 10.5 m/s proxy) and premature wave reflection; prioritize vasodilatory antihypertensives and vascular risk reduction."
+    elif aortic_pwv >= 8.2 or augmentation_index >= 22.0:
+        reflection_tier = "ELEVATED_WAVE_REFLECTION"
+        guidance = "Moderately increased central arterial wave reflection; monitor systolic blood pressure, lipid targets, and aerobic vascular conditioning."
+    else:
+        reflection_tier = "PRESERVED_AORTIC_ELASTICITY"
+        guidance = "Estimated aortic pulse wave velocity and central wave reflection remain within physiological elastic bounds."
+
+    return {
+        "aortic_pwv_m_per_s": aortic_pwv,
+        "augmentation_index_pct": augmentation_index,
+        "pp_amplification_ratio": pp_amplification,
+        "wave_reflection_tier": reflection_tier,
+        "clinical_guidance": guidance,
+    }
+
+
 
 
 
