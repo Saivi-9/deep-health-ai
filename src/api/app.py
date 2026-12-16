@@ -62,6 +62,7 @@ from src.clinical.features import (
     compute_diastolic_filling_stiffness_profile,
     compute_ventricular_arterial_coupling_profile,
     compute_aortic_wave_reflection_profile,
+    compute_microvascular_resistance_profile,
     RAW_CLINICAL_FEATURES,
 )
 from src.pretrained_hub import (
@@ -887,6 +888,14 @@ def evaluate_ventricular_arterial_coupling(payload: ClinicalTriageRequest):
 def evaluate_aortic_wave_reflection(payload: ClinicalTriageRequest):
     """Estimates aortic PWV proxy, central augmentation index, and pulse pressure amplification tier."""
     result = compute_aortic_wave_reflection_profile(payload.model_dump())
+    result["timestamp"] = datetime.now(timezone.utc).isoformat()
+    return result
+
+
+@app.post("/v1/clinical/microvascular-resistance", tags=["Cardiology EHR Triage"])
+def evaluate_microvascular_resistance(payload: ClinicalTriageRequest):
+    """Estimates coronary microcirculatory resistance (IMR proxy), flow reserve (CFR proxy), and endothelial dysfunction tier."""
+    result = compute_microvascular_resistance_profile(payload.model_dump())
     result["timestamp"] = datetime.now(timezone.utc).isoformat()
     return result
 
