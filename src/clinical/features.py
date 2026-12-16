@@ -927,6 +927,67 @@ def compute_aortic_wave_reflection_profile(patient: Dict[str, Any]) -> Dict[str,
     }
 
 
+def compute_microvascular_resistance_profile(patient: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Estimates Index of Microcirculatory Resistance (IMR proxy), Coronary Flow Reserve
+    (CFR proxy), and endothelial microvascular dysfunction burden from age, resting BP,
+    lipids, fasting glycemic status, peak heart rate, ST depression, and angiographic burden.
+    """
+    age = max(18.0, float(patient.get("age", 50) or 50))
+    resting_bp = max(80.0, float(patient.get("resting_bp", 120) or 120))
+    cholesterol = max(100.0, float(patient.get("cholesterol", 200) or 200))
+    fasting_bs = int(patient.get("fasting_bs", 0) or 0)
+    max_hr = max(50.0, float(patient.get("max_hr", 150) or 150))
+    oldpeak = max(0.0, float(patient.get("oldpeak", 0.0) or 0.0))
+    exercise_angina = int(patient.get("exercise_angina", 0) or 0)
+    st_slope = int(patient.get("st_slope", 2) or 2)
+    ca = max(0, int(patient.get("ca", 0) or 0))
+
+    imr_proxy = round(
+        max(
+            12.0,
+            14.5
+            + max(0.0, age - 40.0) * 0.22
+            + max(0.0, resting_bp - 120.0) * 0.14
+            + (4.5 if fasting_bs == 1 else 0.0)
+            + max(0.0, cholesterol - 200.0) * 0.03
+            + oldpeak * 3.8
+            + (4.0 if exercise_angina == 1 else 0.0)
+            + (3.2 if st_slope == 3 else 0.0)
+            + ca * 2.5,
+        ),
+        1,
+    )
+
+    hr_reserve_boost = max(-0.25, min(0.45, (max_hr - 140.0) * 0.008))
+    cfr_proxy = round(
+        max(1.05, min(4.2, 3.25 - (imr_proxy - 15.0) * 0.042 + hr_reserve_boost)),
+        2,
+    )
+    dysfunction_index = round(
+        max(0.0, min(100.0, (imr_proxy - 12.0) * 1.65 + max(0.0, 2.5 - cfr_proxy) * 22.0)),
+        1,
+    )
+
+    if imr_proxy >= 35.0 or cfr_proxy < 2.0:
+        tier = "SEVERE_MICROVASCULAR_DYSFUNCTION"
+        guidance = "Elevated estimated microcirculatory resistance (IMR proxy >= 35) with reduced coronary flow reserve (< 2.0); evaluate for coronary microvascular dysfunction and optimize anti-ischemic therapy."
+    elif imr_proxy >= 25.0 or cfr_proxy < 2.4:
+        tier = "BORDERLINE_ENDOTHELIAL_IMPAIRMENT"
+        guidance = "Mild-to-moderate coronary endothelial resistance elevation; reinforce BP/glycemic control, statin optimization, and graded aerobic conditioning."
+    else:
+        tier = "PRESERVED_MICROVASCULAR_FLOW"
+        guidance = "Estimated coronary microcirculatory resistance and vasodilatory flow reserve remain within physiological bounds."
+
+    return {
+        "imr_proxy_units": imr_proxy,
+        "cfr_proxy_ratio": cfr_proxy,
+        "microvascular_dysfunction_index": dysfunction_index,
+        "microvascular_tier": tier,
+        "clinical_guidance": guidance,
+    }
+
+
 
 
 

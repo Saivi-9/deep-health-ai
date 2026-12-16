@@ -633,6 +633,53 @@ def test_clinical_aortic_wave_reflection_endpoint():
     assert w2["wave_reflection_tier"] == "PRESERVED_AORTIC_ELASTICITY"
 
 
+def test_clinical_microvascular_resistance_endpoint():
+    dysfunction_payload = {
+        "age": 70,
+        "sex": 1,
+        "chest_pain_type": 1,
+        "resting_bp": 168,
+        "cholesterol": 265,
+        "fasting_bs": 1,
+        "resting_ecg": 1,
+        "max_hr": 108,
+        "exercise_angina": 1,
+        "oldpeak": 2.5,
+        "st_slope": 3,
+        "ca": 2,
+        "thal": 3,
+    }
+    res_high = client.post("/v1/clinical/microvascular-resistance", json=dysfunction_payload)
+    assert res_high.status_code == 200
+    m1 = res_high.json()
+    assert m1["imr_proxy_units"] >= 35.0
+    assert m1["cfr_proxy_ratio"] < 2.0
+    assert m1["microvascular_dysfunction_index"] >= 65.0
+    assert m1["microvascular_tier"] == "SEVERE_MICROVASCULAR_DYSFUNCTION"
+
+    preserved_payload = {
+        "age": 32,
+        "sex": 0,
+        "chest_pain_type": 4,
+        "resting_bp": 112,
+        "cholesterol": 172,
+        "fasting_bs": 0,
+        "resting_ecg": 0,
+        "max_hr": 178,
+        "exercise_angina": 0,
+        "oldpeak": 0.0,
+        "st_slope": 1,
+        "ca": 0,
+        "thal": 2,
+    }
+    res_ok = client.post("/v1/clinical/microvascular-resistance", json=preserved_payload)
+    assert res_ok.status_code == 200
+    m2 = res_ok.json()
+    assert m2["imr_proxy_units"] < 25.0
+    assert m2["cfr_proxy_ratio"] >= 2.4
+    assert m2["microvascular_tier"] == "PRESERVED_MICROVASCULAR_FLOW"
+
+
 
 
 
