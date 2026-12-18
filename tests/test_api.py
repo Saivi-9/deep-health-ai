@@ -680,6 +680,55 @@ def test_clinical_microvascular_resistance_endpoint():
     assert m2["microvascular_tier"] == "PRESERVED_MICROVASCULAR_FLOW"
 
 
+def test_clinical_myocardial_oxygen_efficiency_endpoint():
+    impaired_payload = {
+        "age": 72,
+        "sex": 1,
+        "chest_pain_type": 1,
+        "resting_bp": 172,
+        "cholesterol": 265,
+        "fasting_bs": 1,
+        "resting_ecg": 1,
+        "max_hr": 106,
+        "exercise_angina": 1,
+        "oldpeak": 2.8,
+        "st_slope": 3,
+        "ca": 2,
+        "thal": 3,
+    }
+    res_low = client.post("/v1/clinical/myocardial-oxygen-efficiency", json=impaired_payload)
+    assert res_low.status_code == 200
+    e1 = res_low.json()
+    assert e1["sevr_proxy_ratio"] < 1.10
+    assert e1["mme_proxy_pct"] < 18.0
+    assert e1["oxygen_efficiency_score"] < 30.0
+    assert e1["efficiency_tier"] == "IMPAIRED_OXYGEN_EFFICIENCY"
+    assert "timestamp" in e1
+
+    optimal_payload = {
+        "age": 30,
+        "sex": 0,
+        "chest_pain_type": 4,
+        "resting_bp": 110,
+        "cholesterol": 170,
+        "fasting_bs": 0,
+        "resting_ecg": 0,
+        "max_hr": 182,
+        "exercise_angina": 0,
+        "oldpeak": 0.0,
+        "st_slope": 1,
+        "ca": 0,
+        "thal": 2,
+    }
+    res_opt = client.post("/v1/clinical/myocardial-oxygen-efficiency", json=optimal_payload)
+    assert res_opt.status_code == 200
+    e2 = res_opt.json()
+    assert e2["sevr_proxy_ratio"] >= 1.35
+    assert e2["mme_proxy_pct"] >= 24.0
+    assert e2["oxygen_efficiency_score"] >= 75.0
+    assert e2["efficiency_tier"] == "OPTIMAL_MYOCARDIAL_EFFICIENCY"
+
+
 
 
 
