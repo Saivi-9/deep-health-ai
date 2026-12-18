@@ -988,6 +988,84 @@ def compute_microvascular_resistance_profile(patient: Dict[str, Any]) -> Dict[st
     }
 
 
+def compute_myocardial_oxygen_efficiency_profile(patient: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Estimates Myocardial Mechanical Efficiency (MME proxy, %), Subendocardial Viability
+    Ratio (Buckberg SEVR proxy), and rate-pressure oxygen cost efficiency from age,
+    resting BP, lipids, peak heart rate, ST depression, angina, and angiographic burden.
+    """
+    age = max(18.0, float(patient.get("age", 50) or 50))
+    resting_bp = max(80.0, float(patient.get("resting_bp", 120) or 120))
+    cholesterol = max(100.0, float(patient.get("cholesterol", 200) or 200))
+    max_hr = max(50.0, float(patient.get("max_hr", 150) or 150))
+    oldpeak = max(0.0, float(patient.get("oldpeak", 0.0) or 0.0))
+    exercise_angina = int(patient.get("exercise_angina", 0) or 0)
+    st_slope = int(patient.get("st_slope", 2) or 2)
+    ca = max(0, int(patient.get("ca", 0) or 0))
+
+    rpp = round(resting_bp * max_hr, 1)
+    hr_component = max(-0.15, min(0.20, (max_hr - 140.0) * 0.003))
+    sevr_proxy = round(
+        max(
+            0.65,
+            min(
+                2.20,
+                1.85
+                - max(0.0, resting_bp - 115.0) * 0.006
+                - max(0.0, age - 35.0) * 0.005
+                - oldpeak * 0.14
+                - (0.18 if exercise_angina == 1 else 0.0)
+                - (0.12 if st_slope == 3 else 0.0)
+                - ca * 0.08
+                + hr_component,
+            ),
+        ),
+        2,
+    )
+
+    mme_proxy_pct = round(
+        max(
+            10.0,
+            min(
+                36.0,
+                29.5
+                - max(0.0, resting_bp - 118.0) * 0.10
+                - max(0.0, age - 40.0) * 0.08
+                - max(0.0, cholesterol - 200.0) * 0.015
+                - oldpeak * 2.1
+                - (2.8 if exercise_angina == 1 else 0.0)
+                - (1.8 if st_slope == 3 else 0.0)
+                - ca * 1.4,
+            ),
+        ),
+        1,
+    )
+
+    efficiency_score = round(
+        max(0.0, min(100.0, (mme_proxy_pct - 10.0) * 2.6 + max(0.0, sevr_proxy - 0.65) * 32.0)),
+        1,
+    )
+
+    if sevr_proxy < 1.10 or mme_proxy_pct < 18.0:
+        tier = "IMPAIRED_OXYGEN_EFFICIENCY"
+        guidance = "Reduced estimated myocardial mechanical efficiency (< 18%) or subendocardial viability ratio (< 1.10); prioritize afterload reduction, heart-rate modulation, and anti-ischemic workup."
+    elif sevr_proxy < 1.35 or mme_proxy_pct < 24.0:
+        tier = "BORDERLINE_METABOLIC_RESERVE"
+        guidance = "Mild-to-moderate myocardial oxygen efficiency attenuation; optimize blood pressure, lipid profile, and structured aerobic conditioning."
+    else:
+        tier = "OPTIMAL_MYOCARDIAL_EFFICIENCY"
+        guidance = "Estimated myocardial mechanical efficiency and subendocardial oxygen supply-to-demand ratio remain within optimal physiological bounds."
+
+    return {
+        "rate_pressure_product": rpp,
+        "sevr_proxy_ratio": sevr_proxy,
+        "mme_proxy_pct": mme_proxy_pct,
+        "oxygen_efficiency_score": efficiency_score,
+        "efficiency_tier": tier,
+        "clinical_guidance": guidance,
+    }
+
+
 
 
 
