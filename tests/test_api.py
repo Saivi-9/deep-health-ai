@@ -729,6 +729,53 @@ def test_clinical_myocardial_oxygen_efficiency_endpoint():
     assert e2["efficiency_tier"] == "OPTIMAL_MYOCARDIAL_EFFICIENCY"
 
 
+def test_clinical_coronary_collateral_reserve_endpoint():
+    poor_payload = {
+        "age": 74,
+        "sex": 1,
+        "chest_pain_type": 1,
+        "resting_bp": 170,
+        "cholesterol": 280,
+        "fasting_bs": 1,
+        "resting_ecg": 1,
+        "max_hr": 102,
+        "exercise_angina": 1,
+        "oldpeak": 3.0,
+        "st_slope": 3,
+        "ca": 3,
+        "thal": 3,
+    }
+    res_poor = client.post("/v1/clinical/coronary-collateral-reserve", json=poor_payload)
+    assert res_poor.status_code == 200
+    c1 = res_poor.json()
+    assert c1["cfi_proxy"] < 0.18
+    assert c1["collateral_recruitment_score"] < 40.0
+    assert c1["collateral_reserve_tier"] == "POOR_COLLATERAL_RESERVE"
+    assert "timestamp" in c1
+
+    robust_payload = {
+        "age": 32,
+        "sex": 0,
+        "chest_pain_type": 4,
+        "resting_bp": 112,
+        "cholesterol": 175,
+        "fasting_bs": 0,
+        "resting_ecg": 0,
+        "max_hr": 184,
+        "exercise_angina": 0,
+        "oldpeak": 0.0,
+        "st_slope": 1,
+        "ca": 0,
+        "thal": 2,
+    }
+    res_robust = client.post("/v1/clinical/coronary-collateral-reserve", json=robust_payload)
+    assert res_robust.status_code == 200
+    c2 = res_robust.json()
+    assert c2["cfi_proxy"] >= 0.27
+    assert c2["collateral_recruitment_score"] >= 68.0
+    assert c2["collateral_reserve_tier"] == "ROBUST_COLLATERAL_RESERVE"
+
+
 
 
 
