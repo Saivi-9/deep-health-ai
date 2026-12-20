@@ -1066,6 +1066,80 @@ def compute_myocardial_oxygen_efficiency_profile(patient: Dict[str, Any]) -> Dic
     }
 
 
+def compute_coronary_collateral_reserve_profile(patient: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Estimates Coronary Collateral Flow Index (CFI proxy), collateral recruitment potential,
+    and ischemic tolerance margin from age, resting BP, lipids, glycemic status, peak heart
+    rate, ST depression, angina, and angiographic vessel burden.
+    """
+    age = max(18.0, float(patient.get("age", 50) or 50))
+    resting_bp = max(80.0, float(patient.get("resting_bp", 120) or 120))
+    cholesterol = max(100.0, float(patient.get("cholesterol", 200) or 200))
+    fasting_bs = int(patient.get("fasting_bs", 0) or 0)
+    max_hr = max(50.0, float(patient.get("max_hr", 150) or 150))
+    oldpeak = max(0.0, float(patient.get("oldpeak", 0.0) or 0.0))
+    exercise_angina = int(patient.get("exercise_angina", 0) or 0)
+    st_slope = int(patient.get("st_slope", 2) or 2)
+    ca = max(0, int(patient.get("ca", 0) or 0))
+
+    cfi_proxy = round(
+        max(
+            0.05,
+            min(
+                0.45,
+                0.38
+                - max(0.0, age - 40.0) * 0.0022
+                - max(0.0, resting_bp - 120.0) * 0.0014
+                - max(0.0, cholesterol - 200.0) * 0.0003
+                - (0.045 if fasting_bs == 1 else 0.0)
+                - oldpeak * 0.032
+                - (0.045 if exercise_angina == 1 else 0.0)
+                - (0.025 if st_slope == 3 else 0.0)
+                - ca * 0.028
+                + max(-0.03, min(0.04, (max_hr - 145.0) * 0.0008)),
+            ),
+        ),
+        3,
+    )
+
+    ischemic_tolerance_margin = round(
+        max(
+            0.0,
+            min(
+                100.0,
+                (cfi_proxy - 0.05) / 0.40 * 75.0
+                + max(0.0, min(25.0, (max_hr - 100.0) * 0.25))
+                - oldpeak * 5.0
+                - (8.0 if exercise_angina == 1 else 0.0),
+            ),
+        ),
+        1,
+    )
+
+    recruitment_score = round(
+        max(0.0, min(100.0, (cfi_proxy / 0.45) * 65.0 + ischemic_tolerance_margin * 0.35)),
+        1,
+    )
+
+    if cfi_proxy < 0.18 or recruitment_score < 40.0:
+        tier = "POOR_COLLATERAL_RESERVE"
+        guidance = "Low estimated coronary collateral flow index (< 0.18) and limited ischemic tolerance; evaluate for high-grade obstructive disease and aggressive endothelial protection."
+    elif cfi_proxy < 0.27 or recruitment_score < 68.0:
+        tier = "MODERATE_COLLATERAL_ADAPTATION"
+        guidance = "Intermediate collateral recruitment potential; prioritize glycemic/lipid control, supervised aerobic conditioning, and serial ischemic monitoring."
+    else:
+        tier = "ROBUST_COLLATERAL_RESERVE"
+        guidance = "Estimated coronary collateral flow index and ischemic tolerance margin indicate favorable microvascular recruitment capacity."
+
+    return {
+        "cfi_proxy": cfi_proxy,
+        "ischemic_tolerance_margin": ischemic_tolerance_margin,
+        "collateral_recruitment_score": recruitment_score,
+        "collateral_reserve_tier": tier,
+        "clinical_guidance": guidance,
+    }
+
+
 
 
 

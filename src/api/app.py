@@ -64,6 +64,7 @@ from src.clinical.features import (
     compute_aortic_wave_reflection_profile,
     compute_microvascular_resistance_profile,
     compute_myocardial_oxygen_efficiency_profile,
+    compute_coronary_collateral_reserve_profile,
     RAW_CLINICAL_FEATURES,
 )
 from src.pretrained_hub import (
@@ -905,6 +906,14 @@ def evaluate_microvascular_resistance(payload: ClinicalTriageRequest):
 def evaluate_myocardial_oxygen_efficiency(payload: ClinicalTriageRequest):
     """Estimates myocardial mechanical efficiency (MME proxy), subendocardial viability ratio (SEVR proxy), and oxygen cost tier."""
     result = compute_myocardial_oxygen_efficiency_profile(payload.model_dump())
+    result["timestamp"] = datetime.now(timezone.utc).isoformat()
+    return result
+
+
+@app.post("/v1/clinical/coronary-collateral-reserve", tags=["Cardiology EHR Triage"])
+def evaluate_coronary_collateral_reserve(payload: ClinicalTriageRequest):
+    """Estimates coronary collateral flow index (CFI proxy), ischemic tolerance margin, and collateral reserve tier."""
+    result = compute_coronary_collateral_reserve_profile(payload.model_dump())
     result["timestamp"] = datetime.now(timezone.utc).isoformat()
     return result
 
