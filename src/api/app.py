@@ -65,6 +65,7 @@ from src.clinical.features import (
     compute_microvascular_resistance_profile,
     compute_myocardial_oxygen_efficiency_profile,
     compute_coronary_collateral_reserve_profile,
+    compute_baroreflex_sensitivity_profile,
     RAW_CLINICAL_FEATURES,
 )
 from src.pretrained_hub import (
@@ -914,6 +915,14 @@ def evaluate_myocardial_oxygen_efficiency(payload: ClinicalTriageRequest):
 def evaluate_coronary_collateral_reserve(payload: ClinicalTriageRequest):
     """Estimates coronary collateral flow index (CFI proxy), ischemic tolerance margin, and collateral reserve tier."""
     result = compute_coronary_collateral_reserve_profile(payload.model_dump())
+    result["timestamp"] = datetime.now(timezone.utc).isoformat()
+    return result
+
+
+@app.post("/v1/clinical/baroreflex-sensitivity", tags=["Cardiology EHR Triage"])
+def evaluate_baroreflex_sensitivity(payload: ClinicalTriageRequest):
+    """Estimates arterial baroreflex sensitivity (BRS proxy), vagal tone index, BP variability risk, and autonomic tier."""
+    result = compute_baroreflex_sensitivity_profile(payload.model_dump())
     result["timestamp"] = datetime.now(timezone.utc).isoformat()
     return result
 

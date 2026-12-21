@@ -1140,6 +1140,77 @@ def compute_coronary_collateral_reserve_profile(patient: Dict[str, Any]) -> Dict
     }
 
 
+def compute_baroreflex_sensitivity_profile(patient: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Estimates arterial Baroreflex Sensitivity (BRS proxy, ms/mmHg), vagal tone index,
+    and blood pressure variability risk from age, resting BP, lipids, fasting glycemia,
+    peak heart rate, exercise angina, ST depression, and ST slope.
+    """
+    age = max(18.0, float(patient.get("age", 50) or 50))
+    resting_bp = max(80.0, float(patient.get("resting_bp", 120) or 120))
+    cholesterol = max(100.0, float(patient.get("cholesterol", 200) or 200))
+    fasting_bs = int(patient.get("fasting_bs", 0) or 0)
+    max_hr = max(50.0, float(patient.get("max_hr", 150) or 150))
+    oldpeak = max(0.0, float(patient.get("oldpeak", 0.0) or 0.0))
+    exercise_angina = int(patient.get("exercise_angina", 0) or 0)
+    st_slope = int(patient.get("st_slope", 2) or 2)
+
+    brs_ms_per_mmhg = round(
+        max(
+            2.0,
+            min(
+                25.0,
+                21.0
+                - max(0.0, age - 25.0) * 0.22
+                - max(0.0, resting_bp - 115.0) * 0.11
+                - max(0.0, cholesterol - 190.0) * 0.012
+                - (2.8 if fasting_bs == 1 else 0.0)
+                - oldpeak * 1.4
+                - (2.2 if exercise_angina == 1 else 0.0)
+                - (1.4 if st_slope == 3 else 0.0)
+                + max(-2.0, min(3.0, (max_hr - 145.0) * 0.05)),
+            ),
+        ),
+        2,
+    )
+
+    vagal_tone_index = round(
+        max(
+            0.0,
+            min(
+                100.0,
+                ((brs_ms_per_mmhg - 2.0) / 23.0) * 80.0
+                + max(0.0, min(20.0, (max_hr - 100.0) * 0.22))
+                - (6.0 if exercise_angina == 1 else 0.0),
+            ),
+        ),
+        1,
+    )
+
+    bp_variability_risk = round(
+        max(0.0, min(100.0, 100.0 - vagal_tone_index + max(0.0, resting_bp - 130.0) * 0.35)),
+        1,
+    )
+
+    if brs_ms_per_mmhg < 6.5 or vagal_tone_index < 38.0:
+        tier = "IMPAIRED_BAROREFLEX_SENSITIVITY"
+        guidance = "Markedly reduced estimated baroreflex sensitivity (< 6.5 ms/mmHg) and elevated BP lability risk; prioritize sympathetic modulation, tight BP control, and autonomic arrhythmia surveillance."
+    elif brs_ms_per_mmhg < 12.0 or vagal_tone_index < 65.0:
+        tier = "BORDERLINE_BAROREFLEX_TONE"
+        guidance = "Moderately attenuated vagal baroreflex buffering; recommend structured aerobic conditioning, home BP variability tracking, and cardiometabolic risk optimization."
+    else:
+        tier = "PRESERVED_BAROREFLEX_SENSITIVITY"
+        guidance = "Preserved estimated baroreflex sensitivity and vagal tone indicate resilient autonomic blood pressure buffering."
+
+    return {
+        "brs_ms_per_mmhg": brs_ms_per_mmhg,
+        "vagal_tone_index": vagal_tone_index,
+        "bp_variability_risk": bp_variability_risk,
+        "baroreflex_tier": tier,
+        "clinical_guidance": guidance,
+    }
+
+
 
 
 

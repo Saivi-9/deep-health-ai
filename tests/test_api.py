@@ -776,6 +776,54 @@ def test_clinical_coronary_collateral_reserve_endpoint():
     assert c2["collateral_reserve_tier"] == "ROBUST_COLLATERAL_RESERVE"
 
 
+def test_clinical_baroreflex_sensitivity_endpoint():
+    impaired_payload = {
+        "age": 74,
+        "sex": 1,
+        "chest_pain_type": 1,
+        "resting_bp": 172,
+        "cholesterol": 285,
+        "fasting_bs": 1,
+        "resting_ecg": 1,
+        "max_hr": 100,
+        "exercise_angina": 1,
+        "oldpeak": 2.8,
+        "st_slope": 3,
+        "ca": 2,
+        "thal": 3,
+    }
+    res_impaired = client.post("/v1/clinical/baroreflex-sensitivity", json=impaired_payload)
+    assert res_impaired.status_code == 200
+    b1 = res_impaired.json()
+    assert b1["brs_ms_per_mmhg"] < 6.5
+    assert b1["vagal_tone_index"] < 38.0
+    assert b1["bp_variability_risk"] >= 60.0
+    assert b1["baroreflex_tier"] == "IMPAIRED_BAROREFLEX_SENSITIVITY"
+    assert "timestamp" in b1
+
+    preserved_payload = {
+        "age": 30,
+        "sex": 0,
+        "chest_pain_type": 4,
+        "resting_bp": 112,
+        "cholesterol": 175,
+        "fasting_bs": 0,
+        "resting_ecg": 0,
+        "max_hr": 185,
+        "exercise_angina": 0,
+        "oldpeak": 0.0,
+        "st_slope": 1,
+        "ca": 0,
+        "thal": 2,
+    }
+    res_preserved = client.post("/v1/clinical/baroreflex-sensitivity", json=preserved_payload)
+    assert res_preserved.status_code == 200
+    b2 = res_preserved.json()
+    assert b2["brs_ms_per_mmhg"] >= 12.0
+    assert b2["vagal_tone_index"] >= 65.0
+    assert b2["baroreflex_tier"] == "PRESERVED_BAROREFLEX_SENSITIVITY"
+
+
 
 
 
