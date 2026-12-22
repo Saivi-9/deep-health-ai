@@ -66,6 +66,7 @@ from src.clinical.features import (
     compute_myocardial_oxygen_efficiency_profile,
     compute_coronary_collateral_reserve_profile,
     compute_baroreflex_sensitivity_profile,
+    compute_endothelial_shear_stress_profile,
     RAW_CLINICAL_FEATURES,
 )
 from src.pretrained_hub import (
@@ -923,6 +924,14 @@ def evaluate_coronary_collateral_reserve(payload: ClinicalTriageRequest):
 def evaluate_baroreflex_sensitivity(payload: ClinicalTriageRequest):
     """Estimates arterial baroreflex sensitivity (BRS proxy), vagal tone index, BP variability risk, and autonomic tier."""
     result = compute_baroreflex_sensitivity_profile(payload.model_dump())
+    result["timestamp"] = datetime.now(timezone.utc).isoformat()
+    return result
+
+
+@app.post("/v1/clinical/endothelial-shear-stress", tags=["Cardiology EHR Triage"])
+def evaluate_endothelial_shear_stress(payload: ClinicalTriageRequest):
+    """Estimates endothelial wall shear stress, flow-mediated dilation proxy, NO bioavailability, and atheroprotective tier."""
+    result = compute_endothelial_shear_stress_profile(payload.model_dump())
     result["timestamp"] = datetime.now(timezone.utc).isoformat()
     return result
 

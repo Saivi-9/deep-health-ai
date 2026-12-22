@@ -824,6 +824,55 @@ def test_clinical_baroreflex_sensitivity_endpoint():
     assert b2["baroreflex_tier"] == "PRESERVED_BAROREFLEX_SENSITIVITY"
 
 
+def test_clinical_endothelial_shear_stress_endpoint():
+    proatherogenic_payload = {
+        "age": 74,
+        "sex": 1,
+        "chest_pain_type": 1,
+        "resting_bp": 172,
+        "cholesterol": 285,
+        "fasting_bs": 1,
+        "resting_ecg": 1,
+        "max_hr": 100,
+        "exercise_angina": 1,
+        "oldpeak": 2.8,
+        "st_slope": 3,
+        "ca": 2,
+        "thal": 3,
+    }
+    res_low = client.post("/v1/clinical/endothelial-shear-stress", json=proatherogenic_payload)
+    assert res_low.status_code == 200
+    e1 = res_low.json()
+    assert e1["wall_shear_stress_dyne_cm2"] < 11.0
+    assert e1["flow_mediated_dilation_pct"] < 4.5
+    assert e1["no_bioavailability_index"] < 38.0
+    assert e1["endothelial_shear_tier"] == "PROATHEROGENIC_LOW_SHEAR"
+    assert "timestamp" in e1
+
+    protective_payload = {
+        "age": 30,
+        "sex": 0,
+        "chest_pain_type": 4,
+        "resting_bp": 112,
+        "cholesterol": 175,
+        "fasting_bs": 0,
+        "resting_ecg": 0,
+        "max_hr": 185,
+        "exercise_angina": 0,
+        "oldpeak": 0.0,
+        "st_slope": 1,
+        "ca": 0,
+        "thal": 2,
+    }
+    res_high = client.post("/v1/clinical/endothelial-shear-stress", json=protective_payload)
+    assert res_high.status_code == 200
+    e2 = res_high.json()
+    assert e2["wall_shear_stress_dyne_cm2"] >= 16.0
+    assert e2["flow_mediated_dilation_pct"] >= 7.0
+    assert e2["no_bioavailability_index"] >= 65.0
+    assert e2["endothelial_shear_tier"] == "PROTECTIVE_LAMINAR_SHEAR"
+
+
 
 
 
