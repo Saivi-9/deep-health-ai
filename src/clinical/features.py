@@ -1211,6 +1211,86 @@ def compute_baroreflex_sensitivity_profile(patient: Dict[str, Any]) -> Dict[str,
     }
 
 
+def compute_endothelial_shear_stress_profile(patient: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Estimates arterial wall shear stress (WSS proxy, dyn/cm^2), flow-mediated dilation
+    (FMD proxy, %), and nitric oxide (NO) bioavailability index from age, resting BP,
+    lipids, fasting glycemia, peak heart rate, exercise angina, ST depression, vessels, and thallium score.
+    """
+    age = max(18.0, float(patient.get("age", 50) or 50))
+    resting_bp = max(80.0, float(patient.get("resting_bp", 120) or 120))
+    cholesterol = max(100.0, float(patient.get("cholesterol", 200) or 200))
+    fasting_bs = int(patient.get("fasting_bs", 0) or 0)
+    max_hr = max(50.0, float(patient.get("max_hr", 150) or 150))
+    oldpeak = max(0.0, float(patient.get("oldpeak", 0.0) or 0.0))
+    exercise_angina = int(patient.get("exercise_angina", 0) or 0)
+    ca = max(0, int(patient.get("ca", 0) or 0))
+    thal = int(patient.get("thal", 2) or 2)
+
+    wall_shear_stress = round(
+        max(
+            4.0,
+            min(
+                28.0,
+                22.0
+                - max(0.0, age - 30.0) * 0.16
+                - max(0.0, resting_bp - 115.0) * 0.10
+                - max(0.0, cholesterol - 185.0) * 0.015
+                - (2.4 if fasting_bs == 1 else 0.0)
+                - oldpeak * 1.1
+                - (1.8 if exercise_angina == 1 else 0.0)
+                - ca * 1.2
+                + max(-1.5, min(2.5, (max_hr - 145.0) * 0.04)),
+            ),
+        ),
+        2,
+    )
+
+    flow_mediated_dilation = round(
+        max(
+            1.5,
+            min(
+                14.0,
+                ((wall_shear_stress - 4.0) / 24.0) * 10.5
+                + 2.5
+                - (1.2 if fasting_bs == 1 else 0.0)
+                - (0.8 if thal == 3 else 0.0),
+            ),
+        ),
+        2,
+    )
+
+    no_bioavailability = round(
+        max(
+            0.0,
+            min(
+                100.0,
+                ((wall_shear_stress - 4.0) / 24.0) * 55.0
+                + ((flow_mediated_dilation - 1.5) / 12.5) * 45.0,
+            ),
+        ),
+        1,
+    )
+
+    if wall_shear_stress < 11.0 or no_bioavailability < 38.0:
+        tier = "PROATHEROGENIC_LOW_SHEAR"
+        guidance = "Low estimated endothelial wall shear stress (< 11 dyn/cm^2) and blunted NO bioavailability; prioritize intensive lipid/BP lowering, glycemic control, and endothelial protection."
+    elif wall_shear_stress < 16.0 or no_bioavailability < 65.0:
+        tier = "BORDERLINE_SHEAR_DYSFUNCTION"
+        guidance = "Intermediate shear-mediated vasoreactivity; encourage regular aerobic shear-conditioning exercise and cardiometabolic risk factor optimization."
+    else:
+        tier = "PROTECTIVE_LAMINAR_SHEAR"
+        guidance = "Preserved laminar wall shear stress and flow-mediated dilation indicate healthy nitric oxide endothelial signaling."
+
+    return {
+        "wall_shear_stress_dyne_cm2": wall_shear_stress,
+        "flow_mediated_dilation_pct": flow_mediated_dilation,
+        "no_bioavailability_index": no_bioavailability,
+        "endothelial_shear_tier": tier,
+        "clinical_guidance": guidance,
+    }
+
+
 
 
 
