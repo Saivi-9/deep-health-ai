@@ -1291,6 +1291,88 @@ def compute_endothelial_shear_stress_profile(patient: Dict[str, Any]) -> Dict[st
     }
 
 
+def compute_left_ventricular_strain_profile(patient: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Estimates Left Ventricular Global Longitudinal Strain (GLS proxy, negative %),
+    myocardial work efficiency index, and mechanical dyssynchrony risk from age,
+    resting BP, peak heart rate, ST depression, angina, ST slope, ECG, and vessel burden.
+    """
+    age = max(18.0, float(patient.get("age", 50) or 50))
+    resting_bp = max(80.0, float(patient.get("resting_bp", 120) or 120))
+    fasting_bs = int(patient.get("fasting_bs", 0) or 0)
+    resting_ecg = int(patient.get("resting_ecg", 0) or 0)
+    max_hr = max(50.0, float(patient.get("max_hr", 150) or 150))
+    oldpeak = max(0.0, float(patient.get("oldpeak", 0.0) or 0.0))
+    exercise_angina = int(patient.get("exercise_angina", 0) or 0)
+    st_slope = int(patient.get("st_slope", 2) or 2)
+    ca = max(0, int(patient.get("ca", 0) or 0))
+
+    gls_magnitude = round(
+        max(
+            7.0,
+            min(
+                23.5,
+                21.8
+                - max(0.0, age - 35.0) * 0.09
+                - max(0.0, resting_bp - 120.0) * 0.065
+                - (1.4 if fasting_bs == 1 else 0.0)
+                - (1.2 if resting_ecg >= 1 else 0.0)
+                - oldpeak * 1.15
+                - (1.5 if exercise_angina == 1 else 0.0)
+                - (1.0 if st_slope == 3 else 0.0)
+                - ca * 1.05
+                + max(-1.5, min(1.8, (max_hr - 145.0) * 0.03)),
+            ),
+        ),
+        2,
+    )
+    gls_pct = round(-gls_magnitude, 2)
+
+    work_efficiency_pct = round(
+        max(
+            55.0,
+            min(
+                98.0,
+                72.0
+                + (gls_magnitude - 10.0) * 1.75
+                - max(0.0, resting_bp - 130.0) * 0.14
+                - oldpeak * 2.1
+                - (2.5 if resting_ecg >= 1 else 0.0),
+            ),
+        ),
+        1,
+    )
+
+    dyssynchrony_risk = round(
+        max(
+            0.0,
+            min(
+                100.0,
+                100.0 - ((gls_magnitude - 7.0) / 16.5) * 65.0 - ((work_efficiency_pct - 55.0) / 43.0) * 35.0,
+            ),
+        ),
+        1,
+    )
+
+    if gls_magnitude < 14.0 or dyssynchrony_risk >= 62.0:
+        tier = "IMPAIRED_LONGITUDINAL_STRAIN"
+        guidance = "Markedly attenuated estimated global longitudinal strain (|GLS| < 14%) and elevated mechanical dyssynchrony risk; prioritize echocardiographic strain quantification and guideline-directed afterload unloading."
+    elif gls_magnitude < 18.0 or dyssynchrony_risk >= 35.0:
+        tier = "BORDERLINE_STRAIN_ATTENUATION"
+        guidance = "Mildly reduced subendocardial longitudinal deformation reserve; optimize systolic blood pressure, glycemic control, and serial ventricular function surveillance."
+    else:
+        tier = "PRESERVED_LONGITUDINAL_STRAIN"
+        guidance = "Preserved estimated global longitudinal strain and myocardial work efficiency within normal contractile bounds."
+
+    return {
+        "gls_proxy_pct": gls_pct,
+        "myocardial_work_efficiency_pct": work_efficiency_pct,
+        "mechanical_dyssynchrony_risk": dyssynchrony_risk,
+        "lv_strain_tier": tier,
+        "clinical_guidance": guidance,
+    }
+
+
 
 
 

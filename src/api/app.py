@@ -67,6 +67,7 @@ from src.clinical.features import (
     compute_coronary_collateral_reserve_profile,
     compute_baroreflex_sensitivity_profile,
     compute_endothelial_shear_stress_profile,
+    compute_left_ventricular_strain_profile,
     RAW_CLINICAL_FEATURES,
 )
 from src.pretrained_hub import (
@@ -932,6 +933,14 @@ def evaluate_baroreflex_sensitivity(payload: ClinicalTriageRequest):
 def evaluate_endothelial_shear_stress(payload: ClinicalTriageRequest):
     """Estimates endothelial wall shear stress, flow-mediated dilation proxy, NO bioavailability, and atheroprotective tier."""
     result = compute_endothelial_shear_stress_profile(payload.model_dump())
+    result["timestamp"] = datetime.now(timezone.utc).isoformat()
+    return result
+
+
+@app.post("/v1/clinical/left-ventricular-strain", tags=["Cardiology EHR Triage"])
+def evaluate_left_ventricular_strain(payload: ClinicalTriageRequest):
+    """Estimates LV Global Longitudinal Strain (GLS proxy), myocardial work efficiency, and mechanical dyssynchrony risk."""
+    result = compute_left_ventricular_strain_profile(payload.model_dump())
     result["timestamp"] = datetime.now(timezone.utc).isoformat()
     return result
 

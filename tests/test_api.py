@@ -873,6 +873,54 @@ def test_clinical_endothelial_shear_stress_endpoint():
     assert e2["endothelial_shear_tier"] == "PROTECTIVE_LAMINAR_SHEAR"
 
 
+def test_clinical_left_ventricular_strain_endpoint():
+    impaired_payload = {
+        "age": 74,
+        "sex": 1,
+        "chest_pain_type": 1,
+        "resting_bp": 172,
+        "cholesterol": 285,
+        "fasting_bs": 1,
+        "resting_ecg": 1,
+        "max_hr": 100,
+        "exercise_angina": 1,
+        "oldpeak": 2.8,
+        "st_slope": 3,
+        "ca": 2,
+        "thal": 3,
+    }
+    res_low = client.post("/v1/clinical/left-ventricular-strain", json=impaired_payload)
+    assert res_low.status_code == 200
+    s1 = res_low.json()
+    assert s1["gls_proxy_pct"] > -14.0
+    assert s1["mechanical_dyssynchrony_risk"] >= 62.0
+    assert s1["lv_strain_tier"] == "IMPAIRED_LONGITUDINAL_STRAIN"
+    assert "timestamp" in s1
+
+    preserved_payload = {
+        "age": 30,
+        "sex": 0,
+        "chest_pain_type": 4,
+        "resting_bp": 112,
+        "cholesterol": 175,
+        "fasting_bs": 0,
+        "resting_ecg": 0,
+        "max_hr": 185,
+        "exercise_angina": 0,
+        "oldpeak": 0.0,
+        "st_slope": 1,
+        "ca": 0,
+        "thal": 2,
+    }
+    res_high = client.post("/v1/clinical/left-ventricular-strain", json=preserved_payload)
+    assert res_high.status_code == 200
+    s2 = res_high.json()
+    assert s2["gls_proxy_pct"] <= -18.0
+    assert s2["myocardial_work_efficiency_pct"] >= 85.0
+    assert s2["mechanical_dyssynchrony_risk"] < 35.0
+    assert s2["lv_strain_tier"] == "PRESERVED_LONGITUDINAL_STRAIN"
+
+
 
 
 
