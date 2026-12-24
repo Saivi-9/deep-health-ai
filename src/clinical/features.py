@@ -1373,6 +1373,84 @@ def compute_left_ventricular_strain_profile(patient: Dict[str, Any]) -> Dict[str
     }
 
 
+def compute_diastolic_torsion_recoil_profile(patient: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Estimates left ventricular early diastolic untwisting/torsion recoil velocity proxy (deg/s),
+    isovolumic relaxation time proxy (IVRT, ms), and diastolic recoil reserve score from age,
+    resting BP, glycemic state, ECG findings, peak HR, ST depression, angina, and vessel burden.
+    """
+    age = max(18.0, float(patient.get("age", 50) or 50))
+    resting_bp = max(80.0, float(patient.get("resting_bp", 120) or 120))
+    fasting_bs = int(patient.get("fasting_bs", 0) or 0)
+    resting_ecg = int(patient.get("resting_ecg", 0) or 0)
+    max_hr = max(50.0, float(patient.get("max_hr", 150) or 150))
+    oldpeak = max(0.0, float(patient.get("oldpeak", 0.0) or 0.0))
+    exercise_angina = int(patient.get("exercise_angina", 0) or 0)
+    ca = max(0, int(patient.get("ca", 0) or 0))
+
+    untwisting_rate = round(
+        max(
+            28.0,
+            min(
+                130.0,
+                115.0
+                - max(0.0, age - 30.0) * 0.75
+                - max(0.0, resting_bp - 118.0) * 0.45
+                - (6.0 if fasting_bs == 1 else 0.0)
+                - (5.0 if resting_ecg >= 1 else 0.0)
+                - oldpeak * 7.5
+                - (6.5 if exercise_angina == 1 else 0.0)
+                - ca * 5.5
+                + max(-6.0, min(8.0, (max_hr - 145.0) * 0.15)),
+            ),
+        ),
+        1,
+    )
+
+    ivrt_proxy_ms = round(
+        max(
+            58.0,
+            min(
+                145.0,
+                66.0
+                + (120.0 - untwisting_rate) * 0.65
+                + (6.0 if resting_ecg >= 1 else 0.0),
+            ),
+        ),
+        1,
+    )
+
+    recoil_reserve_score = round(
+        max(
+            0.0,
+            min(
+                100.0,
+                ((untwisting_rate - 28.0) / 102.0) * 65.0
+                + ((145.0 - ivrt_proxy_ms) / 87.0) * 35.0,
+            ),
+        ),
+        1,
+    )
+
+    if untwisting_rate < 65.0 or recoil_reserve_score < 42.0:
+        tier = "IMPAIRED_DIASTOLIC_RECOIL"
+        guidance = "Markedly blunted estimated early diastolic untwisting velocity (< 65 deg/s) and prolonged IVRT; prioritize echocardiographic diastolic evaluation and aggressive afterload/ischemia control."
+    elif untwisting_rate < 88.0 or recoil_reserve_score < 70.0:
+        tier = "BORDERLINE_RELAXATION_DELAY"
+        guidance = "Mild-to-moderate attenuation in diastolic torsion recoil; optimize systolic blood pressure, glycemic control, and structured aerobic conditioning."
+    else:
+        tier = "PRESERVED_DIASTOLIC_RECOIL"
+        guidance = "Preserved estimated early diastolic untwisting velocity and relaxation timing within physiological bounds."
+
+    return {
+        "untwisting_rate_deg_per_s": untwisting_rate,
+        "ivrt_proxy_ms": ivrt_proxy_ms,
+        "recoil_reserve_score": recoil_reserve_score,
+        "diastolic_recoil_tier": tier,
+        "clinical_guidance": guidance,
+    }
+
+
 
 
 

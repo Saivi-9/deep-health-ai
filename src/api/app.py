@@ -68,6 +68,7 @@ from src.clinical.features import (
     compute_baroreflex_sensitivity_profile,
     compute_endothelial_shear_stress_profile,
     compute_left_ventricular_strain_profile,
+    compute_diastolic_torsion_recoil_profile,
     RAW_CLINICAL_FEATURES,
 )
 from src.pretrained_hub import (
@@ -941,6 +942,14 @@ def evaluate_endothelial_shear_stress(payload: ClinicalTriageRequest):
 def evaluate_left_ventricular_strain(payload: ClinicalTriageRequest):
     """Estimates LV Global Longitudinal Strain (GLS proxy), myocardial work efficiency, and mechanical dyssynchrony risk."""
     result = compute_left_ventricular_strain_profile(payload.model_dump())
+    result["timestamp"] = datetime.now(timezone.utc).isoformat()
+    return result
+
+
+@app.post("/v1/clinical/diastolic-torsion-recoil", tags=["Cardiology EHR Triage"])
+def evaluate_diastolic_torsion_recoil(payload: ClinicalTriageRequest):
+    """Estimates LV early diastolic untwisting velocity, IVRT proxy, and diastolic torsion recoil reserve."""
+    result = compute_diastolic_torsion_recoil_profile(payload.model_dump())
     result["timestamp"] = datetime.now(timezone.utc).isoformat()
     return result
 
