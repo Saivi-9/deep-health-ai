@@ -921,6 +921,55 @@ def test_clinical_left_ventricular_strain_endpoint():
     assert s2["lv_strain_tier"] == "PRESERVED_LONGITUDINAL_STRAIN"
 
 
+def test_clinical_diastolic_torsion_recoil_endpoint():
+    impaired_payload = {
+        "age": 74,
+        "sex": 1,
+        "chest_pain_type": 1,
+        "resting_bp": 172,
+        "cholesterol": 285,
+        "fasting_bs": 1,
+        "resting_ecg": 1,
+        "max_hr": 100,
+        "exercise_angina": 1,
+        "oldpeak": 2.8,
+        "st_slope": 3,
+        "ca": 2,
+        "thal": 3,
+    }
+    res_low = client.post("/v1/clinical/diastolic-torsion-recoil", json=impaired_payload)
+    assert res_low.status_code == 200
+    d1 = res_low.json()
+    assert d1["untwisting_rate_deg_per_s"] < 65.0
+    assert d1["ivrt_proxy_ms"] >= 100.0
+    assert d1["recoil_reserve_score"] < 42.0
+    assert d1["diastolic_recoil_tier"] == "IMPAIRED_DIASTOLIC_RECOIL"
+    assert "timestamp" in d1
+
+    preserved_payload = {
+        "age": 30,
+        "sex": 0,
+        "chest_pain_type": 4,
+        "resting_bp": 112,
+        "cholesterol": 175,
+        "fasting_bs": 0,
+        "resting_ecg": 0,
+        "max_hr": 185,
+        "exercise_angina": 0,
+        "oldpeak": 0.0,
+        "st_slope": 1,
+        "ca": 0,
+        "thal": 2,
+    }
+    res_high = client.post("/v1/clinical/diastolic-torsion-recoil", json=preserved_payload)
+    assert res_high.status_code == 200
+    d2 = res_high.json()
+    assert d2["untwisting_rate_deg_per_s"] >= 88.0
+    assert d2["ivrt_proxy_ms"] < 80.0
+    assert d2["recoil_reserve_score"] >= 70.0
+    assert d2["diastolic_recoil_tier"] == "PRESERVED_DIASTOLIC_RECOIL"
+
+
 
 
 
