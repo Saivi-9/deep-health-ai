@@ -69,6 +69,7 @@ from src.clinical.features import (
     compute_endothelial_shear_stress_profile,
     compute_left_ventricular_strain_profile,
     compute_diastolic_torsion_recoil_profile,
+    compute_pulmonary_arterial_stiffness_profile,
     RAW_CLINICAL_FEATURES,
 )
 from src.pretrained_hub import (
@@ -950,6 +951,14 @@ def evaluate_left_ventricular_strain(payload: ClinicalTriageRequest):
 def evaluate_diastolic_torsion_recoil(payload: ClinicalTriageRequest):
     """Estimates LV early diastolic untwisting velocity, IVRT proxy, and diastolic torsion recoil reserve."""
     result = compute_diastolic_torsion_recoil_profile(payload.model_dump())
+    result["timestamp"] = datetime.now(timezone.utc).isoformat()
+    return result
+
+
+@app.post("/v1/clinical/pulmonary-arterial-stiffness", tags=["Cardiology EHR Triage"])
+def evaluate_pulmonary_arterial_stiffness(payload: ClinicalTriageRequest):
+    """Estimates pulmonary arterial capacitance, PVR proxy (Wood units), and RV-PA coupling index."""
+    result = compute_pulmonary_arterial_stiffness_profile(payload.model_dump())
     result["timestamp"] = datetime.now(timezone.utc).isoformat()
     return result
 

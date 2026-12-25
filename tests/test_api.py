@@ -970,6 +970,55 @@ def test_clinical_diastolic_torsion_recoil_endpoint():
     assert d2["diastolic_recoil_tier"] == "PRESERVED_DIASTOLIC_RECOIL"
 
 
+def test_clinical_pulmonary_arterial_stiffness_endpoint():
+    elevated_payload = {
+        "age": 74,
+        "sex": 1,
+        "chest_pain_type": 1,
+        "resting_bp": 172,
+        "cholesterol": 285,
+        "fasting_bs": 1,
+        "resting_ecg": 1,
+        "max_hr": 100,
+        "exercise_angina": 1,
+        "oldpeak": 2.8,
+        "st_slope": 3,
+        "ca": 2,
+        "thal": 3,
+    }
+    res_high = client.post("/v1/clinical/pulmonary-arterial-stiffness", json=elevated_payload)
+    assert res_high.status_code == 200
+    p1 = res_high.json()
+    assert p1["pac_ml_per_mmhg"] < 2.2
+    assert p1["pvr_wood_units"] >= 3.2
+    assert p1["rv_pa_coupling_index"] < 0.8
+    assert p1["pulmonary_vascular_tier"] == "ELEVATED_PULMONARY_RESISTANCE"
+    assert "timestamp" in p1
+
+    preserved_payload = {
+        "age": 30,
+        "sex": 0,
+        "chest_pain_type": 4,
+        "resting_bp": 112,
+        "cholesterol": 175,
+        "fasting_bs": 0,
+        "resting_ecg": 0,
+        "max_hr": 185,
+        "exercise_angina": 0,
+        "oldpeak": 0.0,
+        "st_slope": 1,
+        "ca": 0,
+        "thal": 2,
+    }
+    res_low = client.post("/v1/clinical/pulmonary-arterial-stiffness", json=preserved_payload)
+    assert res_low.status_code == 200
+    p2 = res_low.json()
+    assert p2["pac_ml_per_mmhg"] >= 5.0
+    assert p2["pvr_wood_units"] < 2.1
+    assert p2["rv_pa_coupling_index"] >= 1.25
+    assert p2["pulmonary_vascular_tier"] == "PRESERVED_PULMONARY_CAPACITANCE"
+
+
 
 
 
