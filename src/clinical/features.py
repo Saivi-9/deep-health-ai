@@ -1451,6 +1451,87 @@ def compute_diastolic_torsion_recoil_profile(patient: Dict[str, Any]) -> Dict[st
     }
 
 
+def compute_pulmonary_arterial_stiffness_profile(patient: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Estimates pulmonary arterial capacitance proxy (PAC, mL/mmHg), pulmonary vascular
+    resistance proxy (PVR, Wood units), and right-ventricular-to-pulmonary-arterial (RV-PA)
+    coupling index from age, resting BP, glycemic status, ECG, peak HR, ST depression,
+    exercise angina, and fluoroscopic vessel burden.
+    """
+    age = max(18.0, float(patient.get("age", 50) or 50))
+    resting_bp = max(80.0, float(patient.get("resting_bp", 120) or 120))
+    fasting_bs = int(patient.get("fasting_bs", 0) or 0)
+    resting_ecg = int(patient.get("resting_ecg", 0) or 0)
+    max_hr = max(50.0, float(patient.get("max_hr", 150) or 150))
+    oldpeak = max(0.0, float(patient.get("oldpeak", 0.0) or 0.0))
+    exercise_angina = int(patient.get("exercise_angina", 0) or 0)
+    ca = max(0, int(patient.get("ca", 0) or 0))
+
+    pac_ml_per_mmhg = round(
+        max(
+            1.2,
+            min(
+                6.5,
+                5.4
+                - max(0.0, age - 30.0) * 0.04
+                - max(0.0, resting_bp - 118.0) * 0.025
+                - (0.45 if fasting_bs == 1 else 0.0)
+                - (0.40 if resting_ecg >= 1 else 0.0)
+                - oldpeak * 0.35
+                - (0.45 if exercise_angina == 1 else 0.0)
+                - ca * 0.35
+                + max(-0.3, min(0.5, (max_hr - 145.0) * 0.01)),
+            ),
+        ),
+        2,
+    )
+
+    pvr_wood_units = round(
+        max(
+            0.8,
+            min(
+                6.0,
+                1.1
+                + (5.8 - pac_ml_per_mmhg) * 0.75
+                + (0.35 if exercise_angina == 1 else 0.0)
+                + ca * 0.20,
+            ),
+        ),
+        2,
+    )
+
+    rv_pa_coupling_index = round(
+        max(
+            0.35,
+            min(
+                2.0,
+                ((pac_ml_per_mmhg - 1.2) / 5.3) * 1.1
+                + (1.0 - (pvr_wood_units - 0.8) / 5.2) * 0.65
+                + 0.25,
+            ),
+        ),
+        2,
+    )
+
+    if pvr_wood_units >= 3.2 or rv_pa_coupling_index < 0.8:
+        tier = "ELEVATED_PULMONARY_RESISTANCE"
+        guidance = "Markedly reduced estimated pulmonary arterial capacitance and elevated PVR proxy (>= 3.2 Wood units); prioritize Doppler pulmonary pressure estimation and RV-PA coupling evaluation."
+    elif pvr_wood_units >= 2.1 or rv_pa_coupling_index < 1.25:
+        tier = "BORDERLINE_PULMONARY_LOAD"
+        guidance = "Intermediate pulmonary vascular stiffness and mild RV afterload elevation; optimize systemic blood pressure, volume balance, and exercise tolerance tracking."
+    else:
+        tier = "PRESERVED_PULMONARY_CAPACITANCE"
+        guidance = "Preserved estimated pulmonary arterial compliance, low vascular resistance, and balanced RV-PA coupling."
+
+    return {
+        "pac_ml_per_mmhg": pac_ml_per_mmhg,
+        "pvr_wood_units": pvr_wood_units,
+        "rv_pa_coupling_index": rv_pa_coupling_index,
+        "pulmonary_vascular_tier": tier,
+        "clinical_guidance": guidance,
+    }
+
+
 
 
 
