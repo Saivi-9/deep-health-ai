@@ -70,6 +70,7 @@ from src.clinical.features import (
     compute_left_ventricular_strain_profile,
     compute_diastolic_torsion_recoil_profile,
     compute_pulmonary_arterial_stiffness_profile,
+    compute_cardiac_power_output_profile,
     RAW_CLINICAL_FEATURES,
 )
 from src.pretrained_hub import (
@@ -959,6 +960,14 @@ def evaluate_diastolic_torsion_recoil(payload: ClinicalTriageRequest):
 def evaluate_pulmonary_arterial_stiffness(payload: ClinicalTriageRequest):
     """Estimates pulmonary arterial capacitance, PVR proxy (Wood units), and RV-PA coupling index."""
     result = compute_pulmonary_arterial_stiffness_profile(payload.model_dump())
+    result["timestamp"] = datetime.now(timezone.utc).isoformat()
+    return result
+
+
+@app.post("/v1/clinical/cardiac-power-output", tags=["Cardiology EHR Triage"])
+def evaluate_cardiac_power_output(payload: ClinicalTriageRequest):
+    """Estimates peak cardiac power output (Watts), cardiac index, and hemodynamic power reserve ratio."""
+    result = compute_cardiac_power_output_profile(payload.model_dump())
     result["timestamp"] = datetime.now(timezone.utc).isoformat()
     return result
 

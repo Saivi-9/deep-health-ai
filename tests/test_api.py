@@ -1019,6 +1019,53 @@ def test_clinical_pulmonary_arterial_stiffness_endpoint():
     assert p2["pulmonary_vascular_tier"] == "PRESERVED_PULMONARY_CAPACITANCE"
 
 
+def test_clinical_cardiac_power_output_endpoint():
+    depressed_payload = {
+        "age": 75,
+        "sex": 1,
+        "chest_pain_type": 1,
+        "resting_bp": 95,
+        "cholesterol": 265,
+        "fasting_bs": 1,
+        "resting_ecg": 1,
+        "max_hr": 82,
+        "exercise_angina": 1,
+        "oldpeak": 3.0,
+        "st_slope": 3,
+        "ca": 3,
+        "thal": 3,
+    }
+    res_low = client.post("/v1/clinical/cardiac-power-output", json=depressed_payload)
+    assert res_low.status_code == 200
+    c1 = res_low.json()
+    assert c1["cardiac_power_watts"] < 1.15
+    assert c1["power_reserve_ratio"] < 0.55
+    assert c1["cardiac_power_tier"] == "SEVERE_PUMP_FAILURE"
+    assert "timestamp" in c1
+
+    preserved_payload = {
+        "age": 32,
+        "sex": 0,
+        "chest_pain_type": 4,
+        "resting_bp": 122,
+        "cholesterol": 175,
+        "fasting_bs": 0,
+        "resting_ecg": 0,
+        "max_hr": 182,
+        "exercise_angina": 0,
+        "oldpeak": 0.0,
+        "st_slope": 1,
+        "ca": 0,
+        "thal": 2,
+    }
+    res_high = client.post("/v1/clinical/cardiac-power-output", json=preserved_payload)
+    assert res_high.status_code == 200
+    c2 = res_high.json()
+    assert c2["cardiac_power_watts"] >= 1.75
+    assert c2["power_reserve_ratio"] >= 0.80
+    assert c2["cardiac_power_tier"] == "PRESERVED_CARDIAC_POWER"
+
+
 
 
 
