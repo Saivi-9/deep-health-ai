@@ -1532,6 +1532,70 @@ def compute_pulmonary_arterial_stiffness_profile(patient: Dict[str, Any]) -> Dic
     }
 
 
+def compute_cardiac_power_output_profile(patient: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Estimates peak cardiac power output proxy (CPO, Watts), estimated cardiac index
+    (L/min/m^2 proxy), and hemodynamic power reserve ratio from resting BP, peak HR,
+    age, ST depression, exercise angina, resting ECG, and fluoroscopic vessel burden.
+    """
+    age = max(18.0, float(patient.get("age", 50) or 50))
+    resting_bp = max(80.0, float(patient.get("resting_bp", 120) or 120))
+    max_hr = max(50.0, float(patient.get("max_hr", 150) or 150))
+    oldpeak = max(0.0, float(patient.get("oldpeak", 0.0) or 0.0))
+    exercise_angina = int(patient.get("exercise_angina", 0) or 0)
+    resting_ecg = int(patient.get("resting_ecg", 0) or 0)
+    ca = max(0, int(patient.get("ca", 0) or 0))
+
+    # Mean arterial pressure proxy bounded to physiological range
+    map_proxy = min(140.0, max(65.0, resting_bp * 0.78))
+    # Stroke volume & cardiac output reserve proxy (L/min)
+    stroke_vol_ml = max(
+        35.0,
+        min(
+            95.0,
+            78.0
+            - max(0.0, age - 35.0) * 0.25
+            - oldpeak * 5.0
+            - (7.0 if exercise_angina == 1 else 0.0)
+            - (4.5 if resting_ecg >= 1 else 0.0)
+            - ca * 5.5,
+        ),
+    )
+    cardiac_output_l_min = round(
+        max(2.5, min(14.5, (stroke_vol_ml * max_hr) / 1000.0)),
+        2,
+    )
+    cardiac_index_l_min_m2 = round(cardiac_output_l_min / 1.85, 2)
+    cardiac_power_watts = round(
+        max(0.4, min(3.8, (map_proxy * cardiac_output_l_min) / 451.0)),
+        2,
+    )
+    power_reserve_ratio = round(
+        max(0.25, min(1.5, cardiac_power_watts / 2.2)),
+        2,
+    )
+
+    if cardiac_power_watts < 1.15 or power_reserve_ratio < 0.55:
+        tier = "SEVERE_PUMP_FAILURE"
+        guidance = "Markedly depressed estimated cardiac power output (< 1.15 W) and low hemodynamic power reserve; prioritize urgent echocardiographic LVEF and shock-risk evaluation."
+    elif cardiac_power_watts < 1.75 or power_reserve_ratio < 0.80:
+        tier = "REDUCED_POWER_RESERVE"
+        guidance = "Moderately reduced cardiac power reserve under stress; optimize afterload control, chronotropic tolerance, and guideline-directed therapy."
+    else:
+        tier = "PRESERVED_CARDIAC_POWER"
+        guidance = "Preserved estimated cardiac power output and robust hemodynamic pumping reserve."
+
+    return {
+        "map_proxy_mmhg": round(map_proxy, 1),
+        "cardiac_output_l_min": cardiac_output_l_min,
+        "cardiac_index_l_min_m2": cardiac_index_l_min_m2,
+        "cardiac_power_watts": cardiac_power_watts,
+        "power_reserve_ratio": power_reserve_ratio,
+        "cardiac_power_tier": tier,
+        "clinical_guidance": guidance,
+    }
+
+
 
 
 
