@@ -1596,6 +1596,80 @@ def compute_cardiac_power_output_profile(patient: Dict[str, Any]) -> Dict[str, A
     }
 
 
+def compute_right_ventricular_strain_profile(patient: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Estimates right-ventricular free-wall longitudinal strain proxy (RVFWS %, negative
+    shortening convention), tricuspid annular plane systolic excursion (TAPSE proxy, mm),
+    and RV afterload reserve ratio from age, resting BP, peak HR, ST depression,
+    exercise angina, resting ECG, and fluoroscopic vessel burden.
+    """
+    age = max(18.0, float(patient.get("age", 50) or 50))
+    resting_bp = max(80.0, float(patient.get("resting_bp", 120) or 120))
+    max_hr = max(50.0, float(patient.get("max_hr", 150) or 150))
+    oldpeak = max(0.0, float(patient.get("oldpeak", 0.0) or 0.0))
+    exercise_angina = int(patient.get("exercise_angina", 0) or 0)
+    resting_ecg = int(patient.get("resting_ecg", 0) or 0)
+    ca = max(0, int(patient.get("ca", 0) or 0))
+
+    rvfws_pct = round(
+        max(
+            -30.0,
+            min(
+                -10.0,
+                -25.5
+                + max(0.0, age - 35.0) * 0.08
+                + max(0.0, resting_bp - 125.0) * 0.04
+                + oldpeak * 1.45
+                + (2.1 if exercise_angina == 1 else 0.0)
+                + (1.2 if resting_ecg >= 1 else 0.0)
+                + ca * 1.65
+                - max(-1.5, min(2.0, (max_hr - 145.0) * 0.04)),
+            ),
+        ),
+        1,
+    )
+
+    tapse_proxy_mm = round(
+        max(
+            11.0,
+            min(
+                27.0,
+                14.0 + (abs(rvfws_pct) - 10.0) * 0.62,
+            ),
+        ),
+        1,
+    )
+
+    rv_afterload_reserve = round(
+        max(
+            0.25,
+            min(
+                1.35,
+                ((abs(rvfws_pct) - 10.0) / 18.0) * 0.75 + ((tapse_proxy_mm - 11.0) / 16.0) * 0.45 + 0.10,
+            ),
+        ),
+        2,
+    )
+
+    if rvfws_pct > -17.0 or tapse_proxy_mm < 17.0:
+        tier = "SEVERE_RV_DYSFUNCTION"
+        guidance = "Markedly attenuated estimated RV free-wall longitudinal strain (> -17%) and depressed TAPSE proxy (< 17 mm); prioritize dedicated right-heart echocardiography and pulmonary pressure screening."
+    elif rvfws_pct > -21.0 or tapse_proxy_mm < 20.5:
+        tier = "BORDERLINE_RV_STRAIN"
+        guidance = "Borderline right-ventricular longitudinal mechanics; monitor RV-PA coupling, volume status, and exercise capacity."
+    else:
+        tier = "PRESERVED_RV_FUNCTION"
+        guidance = "Preserved estimated right-ventricular free-wall strain and systolic excursion reserve."
+
+    return {
+        "rvfws_pct": rvfws_pct,
+        "tapse_proxy_mm": tapse_proxy_mm,
+        "rv_afterload_reserve": rv_afterload_reserve,
+        "rv_strain_tier": tier,
+        "clinical_guidance": guidance,
+    }
+
+
 
 
 
