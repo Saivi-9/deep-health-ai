@@ -1066,6 +1066,53 @@ def test_clinical_cardiac_power_output_endpoint():
     assert c2["cardiac_power_tier"] == "PRESERVED_CARDIAC_POWER"
 
 
+def test_clinical_right_ventricular_strain_endpoint():
+    impaired_payload = {
+        "age": 74,
+        "sex": 1,
+        "chest_pain_type": 1,
+        "resting_bp": 152,
+        "cholesterol": 265,
+        "fasting_bs": 1,
+        "resting_ecg": 1,
+        "max_hr": 88,
+        "exercise_angina": 1,
+        "oldpeak": 3.1,
+        "st_slope": 3,
+        "ca": 3,
+        "thal": 3,
+    }
+    res_low = client.post("/v1/clinical/right-ventricular-strain", json=impaired_payload)
+    assert res_low.status_code == 200
+    r1 = res_low.json()
+    assert r1["rvfws_pct"] > -17.0
+    assert r1["tapse_proxy_mm"] < 17.0
+    assert r1["rv_strain_tier"] == "SEVERE_RV_DYSFUNCTION"
+    assert "timestamp" in r1
+
+    preserved_payload = {
+        "age": 31,
+        "sex": 0,
+        "chest_pain_type": 4,
+        "resting_bp": 114,
+        "cholesterol": 170,
+        "fasting_bs": 0,
+        "resting_ecg": 0,
+        "max_hr": 182,
+        "exercise_angina": 0,
+        "oldpeak": 0.0,
+        "st_slope": 1,
+        "ca": 0,
+        "thal": 2,
+    }
+    res_high = client.post("/v1/clinical/right-ventricular-strain", json=preserved_payload)
+    assert res_high.status_code == 200
+    r2 = res_high.json()
+    assert r2["rvfws_pct"] <= -21.0
+    assert r2["tapse_proxy_mm"] >= 20.5
+    assert r2["rv_strain_tier"] == "PRESERVED_RV_FUNCTION"
+
+
 
 
 
